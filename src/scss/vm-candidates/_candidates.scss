@@ -44,13 +44,16 @@
 
     img {
         display: block;
-        max-width: none;
-    }
-
-    .profile-photo__plain {
         width: 100%;
         height: auto;
     }
+}
+
+// Zuschnitt: die konkreten Maße (aspect-ratio, left/top/width) setzt
+// js/lib/photo-box.js per CSSOM aus den data-crop-* Attributen
+// (CSP: keine Inline-Styles im Markup).
+.profile-photo--cropped img {
+    max-width: none;
 }
 
 .profile-photo--empty {

@@ -10,4 +10,4 @@ form.use-cms-preloader(method='post', action=vmFormAction)
     .form-field
         label(for='email') Ihre E-Mail-Adresse, mit der Sie Ihre Kandidatur eingereicht haben:
         input#email(type='email', name='email', placeholder='muster@mail.de', autocomplete='email', required, autofocus)
-    button.button(type='submit') Bestätigungscode anfordern
+    button.button(type='submit', name='action', value='login') Bestätigungscode anfordern

@@ -125,3 +125,17 @@ einheitlichen Funktion: `mailSend`, siehe dev-docs im application-Paket).
   (Größe), Rechteck verschieben (Position, mit Begrenzung) — Werte landen korrekt in den
   versteckten Feldern.
 - SCSS beider Pakete kompiliert gemeinsam fehlerfrei (dart-sass, Laufzeit-Layout).
+
+## 11. Keine Inline-Styles (CSP) — 2026-11-28
+
+Die Foto-Boxen (Übersicht, Vorschau-Karten) setzten den Bildausschnitt zunächst über
+`style=`-Attribute. Da die CSP Inline-Styles unterbinden kann (gleiches Thema wie bei
+Inline-Skripten), wurde umgestellt:
+
+- Das Mixin `candidatePhotoBox` gibt die Crop-Werte als `data-crop-x/y/w/h/ratio`
+  am Container (`.profile-photo--cropped`) aus — ohne `style=`-Attribute.
+- `js/lib/photo-box.js` (extern, Route `…/vm-candidates/photo-box.js`) wendet die
+  Maße per CSSOM an (`element.style.…` ist von der CSP-Direktive `style-src`
+  nicht betroffen).
+- Statische Regeln liegen in `vm-candidates/_candidates.scss`.
+- Fallback ohne JavaScript: das Foto erscheint unbeschnitten skaliert (Breite 100%).
