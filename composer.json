@@ -22,7 +22,7 @@
     "tualo/cms": ">1.0.12",
     "tualo/sass": ">=1.0.20",
     "tualo/mail": ">=1.0",
-    "tualo/votemanager-application": ">=1.1"
+    "tualo/votemanager-application": ">=1.0"
   },
   "version": "1.0.2"
 }

@@ -54,8 +54,13 @@ if (cms.session.get('vm_application_state')=='wait_for_formdata')
             if (photoRecord['error'] == 0)
                 - dstable('vm_candidate_photos').insert(photoRecord)
                 - infos.push('Ihr Foto wurde hochgeladen. Wählen Sie nun den Bildausschnitt.')
+            //- PHP-Upload-Fehlercodes: 1/2 = Datei zu groß, 4 = keine Datei
+            else if ((photoRecord['error'] == 1) || (photoRecord['error'] == 2))
+                - warnings.push('Das Foto ist zu groß. Bitte verwenden Sie eine kleinere Datei (maximal ' + ini_get('upload_max_filesize') + ').')
+            else if (photoRecord['error'] == 4)
+                - warnings.push('Es wurde keine Datei ausgewählt. Bitte wählen Sie ein Foto aus.')
             else
-                - warnings.push('Das Foto konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.')
+                - warnings.push('Das Foto konnte nicht hochgeladen werden (Fehlercode ' + photoRecord['error'] + '). Bitte versuchen Sie es erneut.')
 
         else if (cms.request('action')=='FotoLoeschen')
             //- Hinweis: .delete() kann nicht direkt aufgerufen werden,
@@ -68,10 +73,10 @@ if (cms.session.get('vm_application_state')=='wait_for_formdata')
             - dstable('vm_candidate_profile').update({ 'email': vmCandidateEmail, 'foto_x': cms.request('foto_x'), 'foto_y': cms.request('foto_y'), 'foto_w': cms.request('foto_w'), 'foto_h': cms.request('foto_h'), 'foto_ratio': cms.request('foto_ratio') })
             - infos.push('Der Bildausschnitt wurde gespeichert.')
 
-        //- Profil und Foto (als data-URI) für die Ansichten laden
+        //- Profil und Foto für die Ansichten laden; das Foto (data-URI) kommt
+        //- über den dsfiles-Helper (PHP-Klasse DSFiles) aus ds_files/ds_files_data,
+        //- aufgelöst über die Sicht view_readtable_vm_candidate_photos.
         - profildata = dstable('vm_candidate_profile').f('email','eq',vmCandidateEmail).getSingle()
-        - var vmPhotoFileId = dstable('vm_candidate_photos').f('email','eq',vmCandidateEmail).getSingleValue('file_id')
-        if (!empty(vmPhotoFileId))
-            - candidatePhoto = dstable('ds_files_data').f('file_id','eq',vmPhotoFileId).getSingleValue('data')
-            - if (empty(candidatePhoto))
-                - candidatePhoto = ''
+        - candidatePhoto = dsfiles('vm_candidate_photos').getBase64('email', vmCandidateEmail, true)
+        - if (empty(candidatePhoto))
+            - candidatePhoto = ''

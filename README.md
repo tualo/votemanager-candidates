@@ -118,3 +118,16 @@ Entsperren von Adressen: siehe README des Pakets `votemanager-application`
 
 **Achtung:** `--force` überschreibt auch angepasste Templates (inkl.
 `vm-candidates-config`) — Anpassungen vorher sichern.
+
+## 9. Fehlersuche Foto-Upload
+
+- **„Das Foto ist zu groß …"**: PHP-Limits `upload_max_filesize` und `post_max_size`
+  auf dem Server erhöhen (typische Kandidatenfotos benötigen 10M+).
+- **„… Fehlercode N"**: PHP-Upload-Fehlercode, siehe PHP-Dokumentation
+  (z.B. 3 = unvollständig übertragen, 6/7 = temp-Verzeichnis/Schreibrechte).
+- Wird `post_max_size` überschritten, verwirft PHP den gesamten POST — die Seite
+  lädt dann ohne Meldung neu.
+- Speichern/Lesen aus den Templates setzt voraus, dass die Tabellen in der
+  ds-Registry registriert sind und `ds_access`-Einträge für die Rolle `public-cms`
+  existieren. Beides erledigt `install-sql-votemanager-candidates` automatisch
+  (bzw. der Backoffice-„DDL-Refresh").

@@ -56,10 +56,24 @@ Bewerbung und Profil unabhängig. Aktionswert des Formulars: `action=Speichern`.
 
 **Entscheidung:** Das Foto wird über den DSX-Dateimechanismus gespeichert
 (`DSTable::appendFileFromUploadForm` → `__file_data` → `ds_files` / `ds_files_data`),
-Verweis in `vm_candidate_photos` (`email`, `file_id`). Angezeigt wird es als data-URI
-(`ds_files_data.data`). Pro Kandidat genau ein Foto; gemäß Screendesign muss ein
-vorhandenes Foto erst gelöscht werden, bevor ein neues hochgeladen werden kann.
+Verweis in `vm_candidate_photos` (`email`, `file_id`). Die Anzeige erfolgt über den
+Pug-Helper `dsfiles()` (PHP-Klasse `Tualo\Office\DS\DSFiles`):
+`dsfiles('vm_candidate_photos').getBase64('email', …)` liefert die data-URI. Dafür
+stellt die Sicht `view_readtable_vm_candidate_photos` die `__file_*`-Spalten bereit
+(Muster: `view_readtable_tualocms_bilder`); `ds.read_table` zeigt auf diese Sicht.
+Pro Kandidat genau ein Foto; gemäß Screendesign muss ein vorhandenes Foto erst
+gelöscht werden, bevor ein neues hochgeladen werden kann.
 Aktionen: `FotoUpload`, `FotoLoeschen`.
+
+**Wichtig (Fehlersuche 2026-11-28):** `dstable()`-Zugriffe aus CMS-Templates benötigen
+
+1. die **ds-Registrierung** der Tabellen (Prozeduren `fill_ds`, `fill_ds_column`,
+   `fill_ds_reference_table` — entspricht dem Backoffice-„DDL-Refresh") und
+2. **`ds_access`-Einträge** für die Rolle `public-cms` (der CMS-Web-Benutzer).
+
+Ohne beides schlagen Lese-/Schreibzugriffe still fehl (so blieb der Profil-Insert
+wirkungslos). Beides wird jetzt automatisch am Ende der `install/ddl.sql` beider
+Pakete ausgeführt und ist damit Teil der normalen Installation.
 
 ## 6. Foto-Zuschnitt: Variante 1, Speicherung als Koordinaten
 
