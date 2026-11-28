@@ -1,0 +1,47 @@
+//- Foto-Seite (dev-preview/03-profile-upload.png, Variante 1:
+//- Zuschnitt direkt auf der Seite). Das Crop-Skript liegt CSP-konform
+//- als externe Datei in js/lib/photo-crop.js (Route /tualocms/page/vm-candidates/).
+header.card__header
+    h1 Ihr Foto
+    a.logout-link(href='?action=logout') Abmelden
+
+if (candidatePhoto != '')
+    p.card__intro Bildausschnitt wählen
+
+    form.use-cms-preloader(method='post', action=vmFormAction)
+        input(type='hidden', name='view', value='photo')
+        input#foto_x(type='hidden', name='foto_x', value=profildata.foto_x)
+        input#foto_y(type='hidden', name='foto_y', value=profildata.foto_y)
+        input#foto_w(type='hidden', name='foto_w', value=profildata.foto_w)
+        input#foto_h(type='hidden', name='foto_h', value=profildata.foto_h)
+        input#foto_ratio(type='hidden', name='foto_ratio', value=profildata.foto_ratio)
+
+        .photo-crop#photoCrop
+            img#cropImage(src=candidatePhoto, alt='Ihr Foto', draggable='false')
+            .photo-crop__rect#cropRect
+                span.photo-crop__handle(data-handle='nw')
+                span.photo-crop__handle(data-handle='ne')
+                span.photo-crop__handle(data-handle='sw')
+                span.photo-crop__handle(data-handle='se')
+
+        .button-row
+            button.button(type='submit', name='action', value='Zuschnitt') Bildausschnitt speichern
+
+    form(method='post', action=vmFormAction)
+        input(type='hidden', name='view', value='photo')
+        button.button.button--secondary.button--wide(type='submit', name='action', value='FotoLoeschen') Foto löschen
+    p.form-field__hint Bereits hochgeladene Fotos müssen gelöscht werden, damit Sie ein neues Bild hochladen können.
+
+else
+    form.use-cms-preloader(method='post', action=vmFormAction, enctype='multipart/form-data')
+        input(type='hidden', name='view', value='photo')
+        .upload-box
+            p.upload-box__title Foto hochladen
+            label.button(for='foto') Datei auswählen
+            input#foto.sr-only(type='file', name='foto', accept='image/*', required)
+            button#fotoUploadBtn.button.button--secondary(type='submit', name='action', value='FotoUpload') Hochladen
+
+p
+    a(href=vmFormAction + '?view=edit') Zurück zum Profil
+
+script(src='./vm-candidates/photo-crop.js', defer)

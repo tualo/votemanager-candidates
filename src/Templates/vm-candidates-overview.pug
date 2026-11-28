@@ -1,0 +1,127 @@
+//- Übersicht des persönlichen Bereichs (dev-preview/01-candidate-overview.png).
+include vm-candidates-photo-box
+
+- var wahlgruppenMap = dstable('vm_application_wahlgruppen').get('id')
+- var unterwahlgruppenMap = dstable('vm_application_unterwahlgruppen').get('id')
+- var funktionenMap = dstable('vm_application_funktionen').get('id')
+
+- var wahlgruppeName = ''
+if ((!empty(applicationData['wahlgruppe'])) && (!empty(wahlgruppenMap[applicationData['wahlgruppe']])))
+    - wahlgruppeName = wahlgruppenMap[applicationData['wahlgruppe']]['name']
+
+//- Unterwahlgruppe: Profilwert hat Vorrang vor dem Bewerbungswert
+- var unterwahlgruppeId = ''
+if (!empty(applicationData['unterwahlgruppe']))
+    - unterwahlgruppeId = applicationData['unterwahlgruppe']
+if (!empty(profildata['unterwahlgruppe']))
+    - unterwahlgruppeId = profildata['unterwahlgruppe']
+- var unterwahlgruppeName = ''
+if ((unterwahlgruppeId != '') && (!empty(unterwahlgruppenMap[unterwahlgruppeId])))
+    - unterwahlgruppeName = unterwahlgruppenMap[unterwahlgruppeId]['name']
+
+- var funktionName = ''
+if ((!empty(applicationData['funktion'])) && (!empty(funktionenMap[applicationData['funktion']])))
+    - funktionName = funktionenMap[applicationData['funktion']]['name']
+
+header.card__header
+    h1
+        | Herzlich willkommen
+        br
+        | in Ihrem persönlichen Bereich.
+    a.logout-link(href='?action=logout') Abmelden
+
+p.card__intro Bis 25.02.2027 können Sie über dieses Online-Formular Ihr persönliches Profil ergänzen.
+
+h2 Ihre Angaben
+
+.profile-summary
+    +candidatePhotoBox('profile-summary__photo')
+    dl.profile-facts
+        div
+            dt Titel
+            dd #{applicationData['titel']}
+        div
+            dt Vorname
+            dd #{applicationData['vorname']}
+        div
+            dt Name
+            dd #{applicationData['name']}
+    dl.profile-facts
+        div
+            dt Vetretungsberechtigung/Funktion im Unternehmen
+            dd #{funktionName}
+        div
+            dt Name des IHK-zugehörigen Unternehmens
+            dd #{applicationData['firma']}
+
+dl.profile-facts
+    div
+        dt Wahlgruppe
+        dd #{wahlgruppeName}
+    div
+        dt Unterwahlgruppe
+        dd #{unterwahlgruppeName}
+
+p
+    a.button(href='?view=edit') Profil bearbeiten
+
+h2 Vorschau Ihrer Angaben
+
+p.card__intro
+    | Hier sehen Sie eine schematische Vorschau, wie die von Ihnen angegebenen Daten auf der Wahlwebsite
+    if (vmWahlwebsiteUrl != '')
+        |  
+        a(href=vmWahlwebsiteUrl, target='_blank') #{vmWahlwebsiteLabel}
+    |  sowie auf einem Beiblatt, welches den Wahlunterlagen beigefügt ist, veröffentlicht werden.
+
+.preview-row
+    .preview-card
+        +candidatePhotoBox('preview-card__photo')
+        .preview-card__body
+            p.preview-card__name #{applicationData['vorname']} #{applicationData['name']}
+            p.preview-card__line #{funktionName}
+            p.preview-card__line #{applicationData['firma']}
+            if (!empty(profildata['unternehmenstaetigkeit']))
+                p.preview-card__line #{profildata['unternehmenstaetigkeit']}
+            if (wahlgruppeName != '')
+                p.preview-card__line
+                    strong Wahlgruppe: 
+                    | #{wahlgruppeName}
+            if (unterwahlgruppeName != '')
+                p.preview-card__line
+                    strong Unterwahlgruppe: 
+                    | #{unterwahlgruppeName}
+            if (!empty(profildata['beschaeftigte']))
+                p.preview-card__line Beschäftigte am Standort: #{profildata['beschaeftigte']}
+            if (!empty(profildata['website']))
+                p.preview-card__line #{profildata['website']}
+        .preview-card__statement
+            if (!empty(profildata['wahlslogan']))
+                p.preview-card__slogan ##{profildata['wahlslogan']}
+            if (!empty(profildata['statement']))
+                p.preview-card__line #{profildata['statement']}
+    p.preview-row__label Website
+
+.preview-row
+    .preview-card.preview-card--beiblatt
+        +candidatePhotoBox('preview-card__photo')
+        .preview-card__body
+            p.preview-card__name #{applicationData['vorname']} #{applicationData['name']}
+            p.preview-card__line #{funktionName}
+            p.preview-card__line #{applicationData['firma']}
+            if (!empty(profildata['unternehmenstaetigkeit']))
+                p.preview-card__line #{profildata['unternehmenstaetigkeit']}
+            if (!empty(profildata['beschaeftigte']))
+                p.preview-card__line #{profildata['beschaeftigte']}
+            if (!empty(profildata['wahlslogan']))
+                p.preview-card__slogan ##{profildata['wahlslogan']}
+    p.preview-row__label Kandidatenbeiblatt
+
+p.card__intro
+    | Zudem stellen wir Ihnen für Ihr eigene Verwendung persönliche digitale Wahlwerbemittel zur Verfügung. Ab dem 18.03.2027 bis zum
+    | Ende der Wahlfrist erhalten Sie Zugang zum Werbemittelmanager. Hier finden Sie gebrandete Vorlagen (z.B. für Social-Media-Posts),
+    | die Sie editieren, herunterladen und für die Bewerbung Ihrer Kandidatur nutzen können.
+
+if (vmWerbemittelUrl != '')
+    p
+        a.button(href=vmWerbemittelUrl, target='_blank') Individuelle Werbemittel erstellen

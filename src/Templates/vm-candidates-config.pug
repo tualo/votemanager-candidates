@@ -1,0 +1,20 @@
+//- Konfigurations-Overrides der Kandidaten-Profilplattform.
+//- Wird im "block config" des gemeinsamen Wrappers (vm-application-wrapper)
+//- eingebunden, NACHDEM vm-application-config die Basiswerte gesetzt hat.
+//- Hier werden nur Abweichungen gepflegt; Branding (Logo, Footer, Mail)
+//- kommt weiterhin aus vm-application-config.
+- vmPortalTitle = 'Kandidatenprofil | Wahl 2027'
+- var pageTitle = vmPortalTitle
+//- Pfad der CMS-Seite, auf der die Profilplattform eingebunden ist
+- vmFormAction = './profil'
+//- Eigenes Stylesheet (baut auf der vm-application-Basis auf)
+- vmStylesheet = './scss/vm.candidates.min.css'
+
+//- Link zur Wahlwebsite in der Vorschau (leer = kein Link)
+- var vmWahlwebsiteUrl = ''
+- var vmWahlwebsiteLabel = ''
+
+//- Ziel des Buttons "Individuelle Werbemittel erstellen";
+//- leer lassen, solange der Werbemittelmanager noch nicht verfügbar ist,
+//- dann wird der Button nicht angezeigt.
+- var vmWerbemittelUrl = ''

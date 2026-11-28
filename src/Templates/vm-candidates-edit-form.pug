@@ -1,0 +1,92 @@
+//- Profil-Formular (dev-preview/02-candidate-form.png).
+//- Auswahllisten kommen aus den Tabellen des Pakets votemanager-application.
+- var unterwahlgruppen = dstable('vm_application_unterwahlgruppen').s('sortierung','asc').s('name','asc').get()
+- var beschaeftigte_liste = dstable('vm_application_beschaeftigte').s('sortierung','asc').s('name','asc').get()
+- var bezirke = dstable('vm_application_bezirke').s('sortierung','asc').s('name','asc').get()
+
+header.card__header
+    h1
+        | Herzlich willkommen
+        br
+        | in Ihrem persönlichen Bereich.
+    a.logout-link(href='?action=logout') Abmelden
+
+p.card__intro Bis 25.02.2027 können Sie über dieses Online-Formular Ihr persönliches Profil ergänzen.
+
+h2 Ihre Angaben
+
+p.card__intro
+    | Ergänzen Sie Ihr persönliches Profil für Ihre Kandidatur und stellen Sie sich durch Veröffentlichung in den verschiedensten IHK-Medien
+    | Ihren Wählerinnen und Wähler vor. Diese Angaben sind freiwillig und können bis zum 25. Februar 2027 ergänzt werden.
+
+form.use-cms-preloader(method='post', action=vmFormAction)
+
+    .form-field.form-field--medium
+        label(for='unternehmenstaetigkeit') Unternehmenstätigkeit 
+            span.optional – max. 50 Zeichen
+        input#unternehmenstaetigkeit(type='text', name='unternehmenstaetigkeit', maxlength='50', value=profildata.unternehmenstaetigkeit)
+
+    .form-field
+        label(for='beschaeftigte') Beschäftigte am Standort Berlin
+        select#beschaeftigte(name='beschaeftigte')
+            option(value='') Anzahl auswählen
+            each anzahl in beschaeftigte_liste
+                option(value=anzahl.id, selected=(profildata.beschaeftigte==anzahl.id)) #{anzahl.name}
+
+    .form-field
+        label(for='unterwahlgruppe') Unterwahlgruppe 
+            span.optional – optional
+        select#unterwahlgruppe(name='unterwahlgruppe')
+            option(value='') Wahlgruppe auswählen
+            each uwg in unterwahlgruppen
+                option(value=uwg.id, data-wahlgruppe=uwg.wahlgruppe, selected=(profildata.unterwahlgruppe==uwg.id)) #{uwg.name}
+
+    a.photo-link-box(href='?view=photo')
+        span Kandidatenfoto – Hochladen und Bildausschnitt wählen
+
+    .form-field
+        label(for='bezirk') Bezirk 
+            span.optional – In welchem Bezirk ist Ihr Unternehmen ansässig?
+        select#bezirk(name='bezirk')
+            option(value='') Bezirk auswählen
+            each bez in bezirke
+                option(value=bez.id, selected=(profildata.bezirk==bez.id)) #{bez.name}
+
+    .form-field
+        label(for='website') Website des Unternehmens
+        input#website(type='text', name='website', placeholder='www.mustername.de', value=profildata.website)
+
+    .form-field
+        label(for='linkedin') LinkedIn
+        input#linkedin(type='text', name='linkedin', placeholder='www.linkedin.com/mustername', value=profildata.linkedin)
+
+    .form-field
+        label(for='instagram') Instagram
+        input#instagram(type='text', name='instagram', placeholder='www.instagram.com/mustername', value=profildata.instagram)
+
+    .form-field
+        label(for='tiktok') TikTok
+        input#tiktok(type='text', name='tiktok', placeholder='www.tiktok.com/@mustername', value=profildata.tiktok)
+
+    .form-field
+        label(for='facebook') Facebook
+        input#facebook(type='text', name='facebook', placeholder='de-de.facebook.com/mustername', value=profildata.facebook)
+
+    .form-field.form-field--medium
+        label(for='wahlslogan') Mein Wahlslogan 
+            span.optional – max. 50 Zeichen
+        input#wahlslogan(type='text', name='wahlslogan', maxlength='50', value=profildata.wahlslogan)
+        p.form-field__hint
+            | Mit welchem kurzen Slogan/Stichwort möchten Sie Ihr Profil ergänzen? Nur diese (und nicht das
+            | lange Statement) wird in der gedruckten Kandidatenübersicht mit den Wahlunterlagen verschickt.
+
+    .form-field
+        label(for='statement') Das will ich für die Berliner Wirtschaft erreichen 
+            span.optional – max. 500 Zeichen
+        textarea#statement(name='statement', maxlength='500') #{profildata.statement}
+        p.form-field__hint
+            | Formulieren Sie hier Ihr individuelles Statement, z. B. was Ihnen als Unternehmerin oder Unternehmer wichtig ist oder wie sie sich jetzt schon für den Standort engagieren.
+            | Dieses ist Teil des digitalen Kandidatenprofils und wird auf der Wahlwebseite und im Stimmzettel veröffentlicht.
+
+    .button-row
+        button.button(type='submit', name='action', value='Speichern') Speichern

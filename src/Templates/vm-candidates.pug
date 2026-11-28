@@ -1,0 +1,35 @@
+//- Kandidaten-Profilplattform: eine CMS-Seite mit Unteransichten
+//- (?view=edit Formular, ?view=photo Foto/Zuschnitt, sonst Übersicht).
+//- Nutzt Wrapper, OTP-Login und Branding aus tualo/votemanager-application.
+extends vm-application-wrapper
+
+block config
+    include vm-candidates-config
+
+block content
+
+    include vm-candidates-logic
+
+    section.card
+
+        each warning in warnings
+            p.form-warning #{warning}
+        each info in infos
+            p.form-info #{info}
+
+        if (cms.session.get('vm_application_state')=='wait_for_mail_address')
+            include vm-candidates-mail-form
+
+        if (cms.session.get('vm_application_state')=='wait_for_pin_input')
+            include vm-application-otp-form
+
+        if (cms.session.get('vm_application_state')=='wait_for_formdata')
+            if (candidateAllowed)
+                if (cms.request('view')=='edit')
+                    include vm-candidates-edit-form
+                else if (cms.request('view')=='photo')
+                    include vm-candidates-photo
+                else
+                    include vm-candidates-overview
+            else
+                include vm-candidates-denied

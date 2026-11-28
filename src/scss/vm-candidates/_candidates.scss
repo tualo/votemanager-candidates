@@ -1,0 +1,214 @@
+/*
+ * Styles der Kandidaten-Profilplattform: Profil-Übersicht, Vorschau-Karten,
+ * Kandidatenfoto (Anzeige + Zuschnitt, Variante 1) und Upload-Box.
+ * Farben/Variablen kommen aus der gemeinsamen Basis (vm-application).
+ */
+@use '../vm-application/variables' as *;
+
+// ---------- Profil-Übersicht ----------
+
+.profile-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2.5rem;
+    align-items: flex-start;
+    margin: 0 0 1.5rem;
+}
+
+.profile-facts {
+    margin: 0 0 1.5rem;
+
+    div {
+        margin: 0 0 1rem;
+    }
+
+    dt {
+        font-weight: 400;
+        margin: 0 0 0.15rem;
+    }
+
+    dd {
+        margin: 0;
+        font-weight: 700;
+    }
+}
+
+// ---------- Kandidatenfoto (Anzeige mit gespeichertem Ausschnitt) ----------
+
+.profile-photo {
+    position: relative;
+    overflow: hidden;
+    width: 10rem;
+    border-radius: 6px;
+    background: $vm-light;
+
+    img {
+        display: block;
+        max-width: none;
+    }
+
+    .profile-photo__plain {
+        width: 100%;
+        height: auto;
+    }
+}
+
+.profile-photo--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1 / 1.15;
+    color: $vm-muted;
+    font-size: 0.9rem;
+}
+
+// ---------- Vorschau-Karten ----------
+
+.preview-row {
+    display: flex;
+    align-items: center;
+    gap: 2.5rem;
+    margin: 0 0 2rem;
+}
+
+.preview-row__label {
+    font-weight: 700;
+    margin: 0;
+}
+
+.preview-card {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+    flex: 0 1 44rem;
+    padding: 1.25rem;
+    background: #e8eef3;
+    border-radius: 6px;
+
+    .preview-card__photo {
+        width: 6.5rem;
+        flex: 0 0 auto;
+    }
+
+    p {
+        margin: 0 0 0.35rem;
+        font-size: 0.85rem;
+        line-height: 1.45;
+    }
+}
+
+.preview-card--beiblatt {
+    flex-basis: 28rem;
+}
+
+.preview-card__body,
+.preview-card__statement {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.preview-card__name {
+    display: inline-block;
+    background: $vm-primary;
+    color: #ffffff;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+}
+
+.preview-card__slogan {
+    font-weight: 700;
+    font-style: italic;
+}
+
+// ---------- Foto-Seite: Zuschnitt (Variante 1) ----------
+
+.photo-crop {
+    position: relative;
+    display: inline-block;
+    overflow: hidden; // begrenzt den Abdunkelungs-Schleier des Auswahlrahmens
+    max-width: 24rem;
+    margin: 0 0 1.5rem;
+    touch-action: none;
+    user-select: none;
+
+    img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 6px;
+    }
+}
+
+.photo-crop__rect {
+    position: absolute;
+    border: 2px dashed $vm-primary;
+    box-shadow: 0 0 0 9999px rgba(255, 255, 255, 0.55);
+    cursor: move;
+}
+
+.photo-crop__handle {
+    position: absolute;
+    width: 1.1rem;
+    height: 1.1rem;
+    background: #ffffff;
+    border: 2px solid $vm-primary;
+    border-radius: 50%;
+
+    &[data-handle='nw'] { left: -0.6rem; top: -0.6rem; cursor: nwse-resize; }
+    &[data-handle='ne'] { right: -0.6rem; top: -0.6rem; cursor: nesw-resize; }
+    &[data-handle='sw'] { left: -0.6rem; bottom: -0.6rem; cursor: nesw-resize; }
+    &[data-handle='se'] { right: -0.6rem; bottom: -0.6rem; cursor: nwse-resize; }
+}
+
+// ---------- Foto-Seite: Upload ----------
+
+.upload-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 3rem 2rem;
+    background: #e8eef3;
+    border-radius: 6px;
+    margin: 0 0 1.5rem;
+
+    .upload-box__title {
+        margin: 0;
+        font-weight: 700;
+    }
+}
+
+// Verweis-Box aus dem Profil-Formular auf die Foto-Seite
+.photo-link-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 2rem;
+    margin: 0 0 1.5rem;
+    background: #e8eef3;
+    border-radius: 6px;
+    color: $vm-primary;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.button--wide {
+    width: 100%;
+    max-width: 24rem;
+}
+
+@media (max-width: 720px) {
+    .preview-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+
+    .preview-card {
+        flex-direction: column;
+    }
+}

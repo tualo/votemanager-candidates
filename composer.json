@@ -1,0 +1,28 @@
+{
+  "name": "tualo/votemanager-candidates",
+  "description": "tualo - votemanager - candidates",
+  "type": "library",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Thomas Hoffmann",
+      "email": "thomas.hoffmann@tualo.de"
+    }
+  ],
+  "autoload": {
+    "psr-4": {
+      "Tualo\\Office\\VoteManagerCandidates\\": "src/"
+    },
+    "files": [
+      "src/functions.php"
+    ]
+  },
+  "minimum-stability": "dev",
+  "require": {
+    "tualo/cms": ">1.0.12",
+    "tualo/sass": ">=1.0.20",
+    "tualo/mail": ">=1.0",
+    "tualo/votemanager-application": ">=1.1"
+  },
+  "version": "1.0.2"
+}

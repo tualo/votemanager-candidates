@@ -1,0 +1,24 @@
+//- Mixin: zeigt das Kandidatenfoto mit gespeichertem Bildausschnitt
+//- (CSS-Zuschnitt über die in vm_candidate_profile abgelegten Anteile).
+mixin candidatePhotoBox(cssClass)
+    - var hasCrop = false
+    if ((!empty(profildata['foto_w'])) && (!empty(profildata['foto_h'])))
+        - hasCrop = true
+    if ((candidatePhoto != '') && hasCrop)
+        - var cx = floatval(profildata['foto_x'])
+        - var cy = floatval(profildata['foto_y'])
+        - var cw = floatval(profildata['foto_w'])
+        - var ch = floatval(profildata['foto_h'])
+        - var cratio = floatval(profildata['foto_ratio'])
+        if (cratio <= 0)
+            - cratio = 1
+        - var frameRatio = (cw * cratio) / ch
+        - var imgStyle = 'position:absolute;left:-' + (100 * cx / cw) + '%;top:-' + (100 * cy / ch) + '%;width:' + (100 / cw) + '%;'
+        div(class='profile-photo ' + cssClass, style='aspect-ratio:' + frameRatio + ';')
+            img(src=candidatePhoto, style=imgStyle, alt='Kandidatenfoto')
+    else if (candidatePhoto != '')
+        div(class='profile-photo ' + cssClass)
+            img.profile-photo__plain(src=candidatePhoto, alt='Kandidatenfoto')
+    else
+        div(class='profile-photo profile-photo--empty ' + cssClass)
+            span Kein Foto

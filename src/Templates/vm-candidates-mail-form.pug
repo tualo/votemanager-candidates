@@ -1,0 +1,13 @@
+//- Login-Schritt der Profilplattform (eigener Text; der OTP-Code-Schritt
+//- wird aus tualo/votemanager-application wiederverwendet).
+h1 Herzlich willkommen
+p.card__intro in Ihrem persönlichen Bereich.
+p.card__intro
+    | Um zu Ihrem Profil zu gelangen, melden Sie sich bitte mit Ihrer E-Mail-Adresse an,
+    br
+    | im Anschluss wird Ihnen ein Zugangs PIN gemailt.
+form.use-cms-preloader(method='post', action=vmFormAction)
+    .form-field
+        label(for='email') Ihre E-Mail-Adresse, mit der Sie Ihre Kandidatur eingereicht haben:
+        input#email(type='email', name='email', placeholder='muster@mail.de', autocomplete='email', required, autofocus)
+    button.button(type='submit') Bestätigungscode anfordern

@@ -1,0 +1,77 @@
+//- Ablaufsteuerung der Kandidaten-Profilplattform.
+//- OTP-Login kommt aus dem gemeinsamen Partial des Pakets
+//- tualo/votemanager-application (vm-application-otp-login.pug).
+//- Nur Bewerbungen mit Status 2 (Angenommen) dürfen hier arbeiten.
+- var warnings = []
+- var infos = []
+- var profildata = {}
+- var applicationData = {}
+- var candidateAllowed = false
+- var candidatePhoto = ''
+
+include vm-application-otp-login
+
+if (cms.session.get('vm_application_state')=='wait_for_formdata')
+    - var vmCandidateEmail = cms.session.get('vm_application_email')
+    - var vmApplicationState = dstable('vm_application').f('email','eq',vmCandidateEmail).getSingleValue('state')
+    - candidateAllowed = (vmApplicationState == 2)
+
+    if (candidateAllowed)
+        - applicationData = json_decode(dstable('vm_application').f('email','eq',vmCandidateEmail).getSingleValue('form'), true)
+        - if (empty(applicationData))
+            - applicationData = {}
+
+        //- Profildatensatz sicherstellen; beim ersten Aufruf werden die
+        //- Profilfelder mit den Angaben aus der Bewerbung vorbelegt.
+        - profildata = dstable('vm_candidate_profile').f('email','eq',vmCandidateEmail).getSingle()
+        if (empty(profildata))
+            - var initial = { 'email': vmCandidateEmail }
+            - var copyKeys = ['unternehmenstaetigkeit','beschaeftigte','unterwahlgruppe','bezirk','website','linkedin','instagram','tiktok','facebook','wahlslogan','statement']
+            each copyKey in copyKeys
+                if (!empty(applicationData[copyKey]))
+                    - initial[copyKey] = applicationData[copyKey]
+            - dstable('vm_candidate_profile').insert(initial)
+
+        if (cms.request('action')=='Speichern')
+            - var fields = { 'email': vmCandidateEmail }
+            - fields['unternehmenstaetigkeit'] = cms.request('unternehmenstaetigkeit')
+            - fields['beschaeftigte'] = cms.request('beschaeftigte')
+            - fields['unterwahlgruppe'] = cms.request('unterwahlgruppe')
+            - fields['bezirk'] = cms.request('bezirk')
+            - fields['website'] = cms.request('website')
+            - fields['linkedin'] = cms.request('linkedin')
+            - fields['instagram'] = cms.request('instagram')
+            - fields['tiktok'] = cms.request('tiktok')
+            - fields['facebook'] = cms.request('facebook')
+            - fields['wahlslogan'] = cms.request('wahlslogan')
+            - fields['statement'] = cms.request('statement')
+            - dstable('vm_candidate_profile').update(fields)
+            - infos.push('Ihre Angaben wurden gespeichert.')
+
+        else if (cms.request('action')=='FotoUpload')
+            //- Datei-Upload über den DSX-Dateimechanismus (ds_files / ds_files_data)
+            - var photoRecord = dstable('vm_candidate_photos').appendFileFromUploadForm({ 'email': vmCandidateEmail }, 'foto')
+            if (photoRecord['error'] == 0)
+                - dstable('vm_candidate_photos').insert(photoRecord)
+                - infos.push('Ihr Foto wurde hochgeladen. Wählen Sie nun den Bildausschnitt.')
+            else
+                - warnings.push('Das Foto konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.')
+
+        else if (cms.request('action')=='FotoLoeschen')
+            //- Hinweis: .delete() kann nicht direkt aufgerufen werden,
+            //- da "delete" in js-phpize ein reserviertes Wort ist.
+            - call_user_func([dstable('vm_candidate_photos'), 'delete'], { 'email': vmCandidateEmail })
+            - dstable('vm_candidate_profile').update({ 'email': vmCandidateEmail, 'foto_x': null, 'foto_y': null, 'foto_w': null, 'foto_h': null, 'foto_ratio': null })
+            - infos.push('Ihr Foto wurde gelöscht.')
+
+        else if (cms.request('action')=='Zuschnitt')
+            - dstable('vm_candidate_profile').update({ 'email': vmCandidateEmail, 'foto_x': cms.request('foto_x'), 'foto_y': cms.request('foto_y'), 'foto_w': cms.request('foto_w'), 'foto_h': cms.request('foto_h'), 'foto_ratio': cms.request('foto_ratio') })
+            - infos.push('Der Bildausschnitt wurde gespeichert.')
+
+        //- Profil und Foto (als data-URI) für die Ansichten laden
+        - profildata = dstable('vm_candidate_profile').f('email','eq',vmCandidateEmail).getSingle()
+        - var vmPhotoFileId = dstable('vm_candidate_photos').f('email','eq',vmCandidateEmail).getSingleValue('file_id')
+        if (!empty(vmPhotoFileId))
+            - candidatePhoto = dstable('ds_files_data').f('file_id','eq',vmPhotoFileId).getSingleValue('data')
+            - if (empty(candidatePhoto))
+                - candidatePhoto = ''
