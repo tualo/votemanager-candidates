@@ -9,4 +9,4 @@ values
 ('profil', '\\Tualo\\Office\\CMS\\CMSMiddleware\\Request', 2),
 ('profil', '\\Tualo\\Office\\Mail\\CMSMiddleware\\Mail', 3),
 ('profil', '\\Tualo\\Office\\PUG\\CMSMiddleware\\PUG', 4),
-('kandidaten', '\\Tualo\\Office\\CMS\\CMSMiddleware\\UserData', 5);
+('profil', '\\Tualo\\Office\\CMS\\CMSMiddleware\\UserData', 5);
