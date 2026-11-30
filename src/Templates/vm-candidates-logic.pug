@@ -11,8 +11,8 @@
 
 include vm-application-otp-login
 
-if (cms.session.get('vm_application_state')=='wait_for_formdata')
-    - var vmCandidateEmail = cms.session.get('vm_application_email')
+if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
+    - var vmCandidateEmail = cms.userdata.get('vm_application_email')
     - var vmApplicationState = dstable('vm_application').f('email','eq',vmCandidateEmail).getSingleValue('state')
     - candidateAllowed = (vmApplicationState == 2)
 
@@ -80,3 +80,4 @@ if (cms.session.get('vm_application_state')=='wait_for_formdata')
         - candidatePhoto = dsfiles('vm_candidate_photos').getBase64('email', vmCandidateEmail, true)
         - if (empty(candidatePhoto))
             - candidatePhoto = ''
+

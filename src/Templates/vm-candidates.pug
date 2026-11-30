@@ -17,13 +17,13 @@ block content
         each info in infos
             p.form-info #{info}
 
-        if (cms.session.get('vm_application_state')=='wait_for_mail_address')
+        if (cms.userdata.get('vm_application_state')=='wait_for_mail_address')
             include vm-candidates-mail-form
 
-        if (cms.session.get('vm_application_state')=='wait_for_pin_input')
+        if (cms.userdata.get('vm_application_state')=='wait_for_pin_input')
             include vm-application-otp-form
 
-        if (cms.session.get('vm_application_state')=='wait_for_formdata')
+        if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
             if (candidateAllowed)
                 if (cms.request('view')=='edit')
                     include vm-candidates-edit-form
