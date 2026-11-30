@@ -75,6 +75,12 @@ Ohne beides schlagen Lese-/Schreibzugriffe still fehl (so blieb der Profil-Inser
 wirkungslos). Beides wird jetzt automatisch am Ende der `install/ddl.sql` beider
 Pakete ausgeführt und ist damit Teil der normalen Installation.
 
+**Ergänzung (2026-11-30):** Auch die **Lesesicht** `view_readtable_vm_candidate_photos`
+selbst braucht ds/ds_column-Metadaten — der DSX-Read baut sein SELECT aus den
+ds_column-Einträgen der read_table; fehlen sie, liefert der Read nur `_nofields_`.
+Deshalb schließt die `install/ddl.sql` mit einem globalen Sync `call fill_ds('')` +
+`call fill_ds_column('')` ab (entspricht dem Backoffice-„DDL-Refresh").
+
 ## 6. Foto-Zuschnitt: Variante 1, Speicherung als Koordinaten
 
 **Entscheidung:** Umgesetzt wird **Variante 1** des Screendesigns (Zuschnitt direkt auf

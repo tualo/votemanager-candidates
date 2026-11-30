@@ -97,3 +97,10 @@ insert ignore into ds_access (`role`, `table_name`, `read`, `write`, `delete`, `
 ('public-cms', 'vm_candidate_profile', 1, 1, 0, 1, 1),
 ('administration', 'vm_candidate_photos', 1, 1, 1, 1, 1),
 ('public-cms', 'vm_candidate_photos', 1, 1, 1, 1, 1);
+
+/* Abschließender globaler Metadaten-Sync (entspricht dem Backoffice-"DDL-Refresh"):
+   registriert insbesondere auch die Lesesicht view_readtable_vm_candidate_photos
+   in ds/ds_column — ohne deren Spalten-Metadaten liefert der DSX-Read "_nofields_"
+   und dsfiles()/getBase64 kann das Foto nicht auflösen. */
+call fill_ds('');
+call fill_ds_column('');
