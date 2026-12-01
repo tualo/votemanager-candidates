@@ -11,6 +11,8 @@
 
 include vm-application-otp-login
 
+
+
 if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
     - var vmCandidateEmail = cms.userdata.get('vm_application_email')
     - var vmApplicationState = dstable('vm_application').f('email','eq',vmCandidateEmail).getSingleValue('state')
