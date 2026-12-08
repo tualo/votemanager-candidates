@@ -37,7 +37,7 @@
         var fr = document.getElementById('foto_ratio');
 
         var MIN = 0.1; // Mindestgröße des Ausschnitts (Anteil)
-        var CROP_ASPECT_RATIO = 4 / 3;
+        var CROP_ASPECT_RATIO = 3 / 4;
         var crop = { x: 0, y: 0, w: 1, h: 1 };
 
         function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
