@@ -1,10 +1,11 @@
 /*
  * Foto-Seite der Kandidaten-Profilplattform (votemanager-candidates).
  *
- * 1) Bildausschnitt wählen (Variante 1 des Screendesigns: direkt auf der Seite):
- *    vier Eckgriffe, Rechteck verschiebbar; die Auswahl wird als Anteile (0..1)
- *    des Bildes in die versteckten Felder foto_x/foto_y/foto_w/foto_h geschrieben,
- *    zusätzlich das Seitenverhältnis des Originals in foto_ratio.
+ * 1) Bildausschnitt im festen Seitenverhältnis wählen (Variante 1 des
+ *    Screendesigns: direkt auf der Seite): vier Eckgriffe, Rechteck verschiebbar;
+ *    die Auswahl wird als Anteile (0..1) des Bildes in die versteckten Felder
+ *    foto_x/foto_y/foto_w/foto_h geschrieben, zusätzlich das Seitenverhältnis
+ *    des Originals in foto_ratio.
  * 2) Upload-Komfort: nach der Dateiauswahl wird das Formular automatisch abgesendet.
  *
  * Wird als externe Datei ausgeliefert (CSP: keine Inline-Skripte) über
@@ -36,6 +37,7 @@
         var fr = document.getElementById('foto_ratio');
 
         var MIN = 0.1; // Mindestgröße des Ausschnitts (Anteil)
+        var CROP_ASPECT_RATIO = 4 / 3;
         var crop = { x: 0, y: 0, w: 1, h: 1 };
 
         function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -44,8 +46,29 @@
             var x = parseFloat(fx.value), y = parseFloat(fy.value);
             var w = parseFloat(fw.value), h = parseFloat(fh.value);
             if (isFinite(w) && isFinite(h) && w > 0 && h > 0) {
-                crop = { x: clamp(x || 0, 0, 1), y: clamp(y || 0, 0, 1), w: clamp(w, MIN, 1), h: clamp(h, MIN, 1) };
+                crop = { x: clamp(x || 0, 0, 1), y: clamp(y || 0, 0, 1), w: clamp(w, 0, 1), h: clamp(h, 0, 1) };
+                return true;
             }
+            return false;
+        }
+
+        function fitAspectRatio(hasInitialCrop) {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+
+            var normalizedAspect = CROP_ASPECT_RATIO * img.naturalHeight / img.naturalWidth;
+            var maxHeight = Math.min(1, 1 / normalizedAspect);
+            var height = hasInitialCrop ? Math.min(crop.h, crop.w / normalizedAspect) : maxHeight;
+            height = clamp(height, Math.min(MIN, maxHeight), maxHeight);
+            var width = normalizedAspect * height;
+            var centerX = hasInitialCrop ? crop.x + crop.w / 2 : 0.5;
+            var centerY = hasInitialCrop ? crop.y + crop.h / 2 : 0.5;
+
+            crop = {
+                x: clamp(centerX - width / 2, 0, 1 - width),
+                y: clamp(centerY - height / 2, 0, 1 - height),
+                w: width,
+                h: height
+            };
         }
 
         function sync() {
@@ -87,12 +110,34 @@
                 crop.x = clamp(o.x + dx, 0, 1 - o.w);
                 crop.y = clamp(o.y + dy, 0, 1 - o.h);
             } else {
-                var left = o.x, top = o.y, right = o.x + o.w, bottom = o.y + o.h;
-                if (drag.mode === 'nw' || drag.mode === 'sw') left = clamp(o.x + dx, 0, right - MIN);
-                if (drag.mode === 'ne' || drag.mode === 'se') right = clamp(right + dx, left + MIN, 1);
-                if (drag.mode === 'nw' || drag.mode === 'ne') top = clamp(o.y + dy, 0, bottom - MIN);
-                if (drag.mode === 'sw' || drag.mode === 'se') bottom = clamp(bottom + dy, top + MIN, 1);
-                crop = { x: left, y: top, w: right - left, h: bottom - top };
+                var bounds = box.getBoundingClientRect();
+                if (!bounds.width || !bounds.height) return;
+
+                var anchorX = drag.mode === 'nw' || drag.mode === 'sw' ? o.x + o.w : o.x;
+                var anchorY = drag.mode === 'nw' || drag.mode === 'ne' ? o.y + o.h : o.y;
+                var fromLeft = drag.mode === 'nw' || drag.mode === 'sw';
+                var fromTop = drag.mode === 'nw' || drag.mode === 'ne';
+                var resizedWidth = fromLeft ? anchorX - o.x - dx : o.x + o.w + dx - anchorX;
+                var resizedHeight = fromTop ? anchorY - o.y - dy : o.y + o.h + dy - anchorY;
+                var widthPx = Math.max(0, resizedWidth) * bounds.width;
+                var heightPx = Math.max(0, resizedHeight) * bounds.height;
+                var ratio = CROP_ASPECT_RATIO;
+                var targetHeight = (ratio * widthPx + heightPx) / (ratio * ratio + 1);
+                var availableWidth = (fromLeft ? anchorX : 1 - anchorX) * bounds.width;
+                var availableHeight = (fromTop ? anchorY : 1 - anchorY) * bounds.height;
+                var maxHeight = Math.min(availableHeight, availableWidth / ratio);
+                var minHeight = Math.min(maxHeight, Math.max(MIN * bounds.height, MIN * bounds.width / ratio));
+                var cropHeightPx = clamp(targetHeight, minHeight, maxHeight);
+                var cropWidthPx = cropHeightPx * ratio;
+                var width = cropWidthPx / bounds.width;
+                var height = cropHeightPx / bounds.height;
+
+                crop = {
+                    x: fromLeft ? anchorX - width : anchorX,
+                    y: fromTop ? anchorY - height : anchorY,
+                    w: width,
+                    h: height
+                };
             }
             sync();
         }
@@ -109,8 +154,13 @@
         document.addEventListener('pointermove', onMove);
         document.addEventListener('pointerup', onUp);
 
-        if (img.complete) { readInitial(); sync(); }
-        else img.addEventListener('load', function () { readInitial(); sync(); });
+        function initializeCrop() {
+            fitAspectRatio(readInitial());
+            sync();
+        }
+
+        if (img.complete) initializeCrop();
+        else img.addEventListener('load', initializeCrop);
     }
 
     function init() {
