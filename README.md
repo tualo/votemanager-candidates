@@ -31,8 +31,8 @@ Paket-eigene Commands (auch einzeln aufrufbar):
 
 | Command | Zweck |
 |---|---|
-| `install-sql-votemanager-candidates --client=<MANDANT>` | legt die Tabellen an (`vm_candidate_profile`, `vm_candidate_photos`) |
-| `install-pug-votemanager-candidates --client=<MANDANT> [--force]` | installiert die Pug-Templates in `ds_pug_templates` |
+| `install-sql-votemanager-candidates --client=<MANDANT>` | installiert die Feldkonfiguration und Fototabelle und übernimmt vorhandene Profile ins Bewerbungs-JSON |
+| `install-pug-votemanager-candidates --client=<MANDANT> [--force]` | installiert die Pug-Templates und ergänzt fehlende Backoffice-Texte |
 | `install-scss-votemanager-candidates --client=<MANDANT> [--force]` | installiert die SCSS-Dateien in die Tabelle `scss` |
 | `install-sql-votemanager-candidates-initial --client=<MANDANT>` | legt die CMS-Seite `/profil` samt Middleware an (einmalig) |
 
@@ -78,15 +78,40 @@ die Sachbearbeitung über das Setzen von `vm_application.state = 2`.
 
 ## 5. Profildaten
 
-- Tabelle `vm_candidate_profile` (Schlüssel `email`): Unternehmenstätigkeit,
+- Die Profilfelder stehen direkt in `vm_application.form`: Unternehmenstätigkeit,
   Beschäftigte, Unterwahlgruppe, Bezirk, Website, LinkedIn, Instagram, TikTok,
   Facebook, Wahlslogan, Statement sowie der Foto-Bildausschnitt
   (`foto_x/y/w/h`, `foto_ratio` als Anteile des Originalbilds).
-- Beim ersten Login wird das Profil einmalig mit den entsprechenden Angaben aus der
-  Bewerbung (`vm_application.form`) vorbelegt.
+- Die Migration übernimmt vorhandene Profilwerte einmalig. Andere
+  Bewerbungsschlüssel bleiben unverändert. `vm_candidate_profile` bleibt als
+  Altbestand erhalten, wird aber von den ausgelieferten Ansichten nicht mehr benutzt.
 - Die Auswahllisten (Unterwahlgruppen, Beschäftigte, Bezirke) sind dieselben Tabellen
   wie im Bewerbungsportal (`vm_application_*`, siehe README von
   votemanager-application).
+
+### Backoffice
+
+Unter `#votemanager-candidates` werden Kandidaturen aus Zuständen mit
+`vm_application_states.use_in_candidates_form = 1` angezeigt. Der Editor
+lädt die sichtbaren Felder aus `vm_candidates_fields`; `field_name` ist der
+Schlüssel im Bewerbungs-JSON. Konfigurieren Sie dort Typ, Sektion, Reihenfolge,
+Pflichtfeld sowie Sicht- und Bearbeitbarkeit. Es werden keine Felddefinitionen vorgegeben.
+
+Weisen Sie `votemanager-candidates.read` für die Ansicht und zusätzlich
+`votemanager-candidates.write` zum Speichern, Finalisieren und Anschreiben zu.
+Bearbeiten und Finalisieren ist nur für angenommene Kandidaturen (`2`) möglich.
+**Finalisieren** setzt nach Bestätigung Status `100`, ohne eine E-Mail zu senden.
+**Nachricht an** versendet den eingegebenen Text an die hinterlegte Login-Adresse,
+ohne den Status zu ändern. Betreff und Dialogtexte liegen unter
+`vm/candidates/backoffice/` in `#pugtexts`.
+
+Für bestehende Mandanten zuerst das SQL-Upgrade, dann die Pug-Installation
+und `./tm compile --client=<MANDANT>` ausführen. Die aktualisierten Templates
+`vm-candidates-logic`, `vm-candidates-overview` und `vm-application-logic`
+müssen auch bei bestehenden Installationen eingespielt werden: individuelle
+Anpassungen übernehmen oder die jeweiligen Pug-Installer mit `--force`
+ausführen. Beim Wechsel dürfen die alten Profil-Templates nicht parallel
+weiter in `vm_candidate_profile` schreiben.
 
 ## 6. Kandidatenfoto
 

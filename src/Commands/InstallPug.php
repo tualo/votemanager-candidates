@@ -4,10 +4,12 @@ namespace Tualo\Office\VoteManagerCandidates\Commands;
 
 use Garden\Cli\Cli;
 use Garden\Cli\Args;
+use RuntimeException;
 use Tualo\Office\Basic\ICommandline;
 use Tualo\Office\Basic\CommandLineInstallSQL;
 use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\Basic\PostCheck;
+use Tualo\Office\PugTexts\Commands\Install as InstallPugTexts;
 
 /**
  * Installiert alle Pug-Templates aus src/Templates direkt in die Tabelle
@@ -62,6 +64,17 @@ class InstallPug implements ICommandline
 
     public static function import(bool $force, mixed $db): void
     {
+        $sql = file_get_contents(dirname(__DIR__) . '/sql/install/pug_texts.sql');
+        if ($sql === false) {
+            throw new RuntimeException('Die Standardtexte für Kandidaturen fehlen.');
+        }
+        InstallPugTexts::install($db);
+        foreach ($db->explode_by_delimiter($sql) as $statement) {
+            if (trim($statement) !== '' && $db->execute($statement) !== true) {
+                throw new RuntimeException('Die Standardtexte für Kandidaturen konnten nicht installiert werden.');
+            }
+        }
+
         $files = glob(self::getTemplatePath() . '/*.pug');
         foreach ($files as $file) {
             $id = basename($file, '.pug');

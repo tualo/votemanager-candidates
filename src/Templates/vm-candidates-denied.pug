@@ -3,4 +3,7 @@
 header.card__header
     h1 Kandidatenprofil
     a.logout-link(href='?action=logout') Abmelden
-p.form-info Die Bearbeitung Ihres Kandidatenprofils ist erst nach der Annahme Ihrer Kandidatur durch die Kammer möglich.
+if (vmApplicationState == 100)
+    p.form-info Ihre Kandidatur ist finalisiert. Das Kandidatenprofil kann nicht mehr bearbeitet werden.
+else
+    p.form-info Die Bearbeitung Ihres Kandidatenprofils ist erst nach der Annahme Ihrer Kandidatur durch die Kammer möglich.

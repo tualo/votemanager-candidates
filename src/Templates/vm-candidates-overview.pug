@@ -9,10 +9,7 @@ include vm-candidates-photo-box
 if ((!empty(applicationData['wahlgruppe'])) && (!empty(wahlgruppenMap[applicationData['wahlgruppe']])))
     - wahlgruppeName = wahlgruppenMap[applicationData['wahlgruppe']]['name']
 
-//- Unterwahlgruppe: Profilwert hat Vorrang vor dem Bewerbungswert
 - var unterwahlgruppeId = ''
-if (!empty(applicationData['unterwahlgruppe']))
-    - unterwahlgruppeId = applicationData['unterwahlgruppe']
 if (!empty(profildata['unterwahlgruppe']))
     - unterwahlgruppeId = profildata['unterwahlgruppe']
 - var unterwahlgruppeName = ''
