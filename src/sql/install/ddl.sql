@@ -6,6 +6,7 @@ delimiter;
  * (vm_application, vm_application_states, Auswahllisten) sind installiert.
  */
 
+
 /* Profildaten (eigene Tabelle, Entscheidung siehe dev-docs) */
 create table if not exists `vm_candidate_profile` (
     `email` varchar(255) not null,
@@ -19,6 +20,7 @@ create table if not exists `vm_candidate_profile` (
     `tiktok` varchar(255) not null default '',
     `facebook` varchar(255) not null default '',
     `wahlslogan` varchar(50) not null default '',
+    
     `statement` text null,
     /* Bildausschnitt als Anteile (0..1) des Originalbilds + Seitenverhältnis des Originals */
     `foto_x` decimal(7,5) null,
@@ -26,6 +28,7 @@ create table if not exists `vm_candidate_profile` (
     `foto_w` decimal(7,5) null,
     `foto_h` decimal(7,5) null,
     `foto_ratio` decimal(9,5) null,
+
     `created_at` timestamp null default current_timestamp(),
     `updated_at` timestamp null default current_timestamp() on update current_timestamp(),
     primary key (`email`),

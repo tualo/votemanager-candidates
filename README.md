@@ -100,6 +100,8 @@ Pflichtfeld sowie Sicht- und Bearbeitbarkeit. Es werden keine Felddefinitionen v
 Weisen Sie `votemanager-candidates.read` für die Ansicht und zusätzlich
 `votemanager-candidates.write` zum Speichern, Finalisieren und Anschreiben zu.
 Bearbeiten und Finalisieren ist nur für angenommene Kandidaturen (`2`) möglich.
+Mit Leserecht auf `mail_inbox` öffnet **Nachrichten** in der Übersicht den
+Posteingang gefiltert nach der E-Mail-Adresse der jeweiligen Kandidatur.
 **Finalisieren** setzt nach Bestätigung Status `100`, ohne eine E-Mail zu senden.
 **Nachricht an** versendet den eingegebenen Text an die hinterlegte Login-Adresse,
 ohne den Status zu ändern. Betreff und Dialogtexte liegen unter
