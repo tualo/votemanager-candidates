@@ -24,7 +24,8 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
             - var fields = {}
             - fields['unternehmenstaetigkeit'] = cms.request('unternehmenstaetigkeit')
             - fields['beschaeftigte'] = cms.request('beschaeftigte')
-            - fields['unterwahlgruppe'] = cms.request('unterwahlgruppe')
+            if (cms.request('unterwahlgruppe') !== false)
+                - fields['unterwahlgruppe'] = cms.request('unterwahlgruppe')
             - fields['bezirk'] = cms.request('bezirk')
             - fields['website'] = cms.request('website')
             - fields['linkedin'] = cms.request('linkedin')
@@ -77,4 +78,6 @@ if (cms.userdata.get('vm_application_state')=='wait_for_formdata')
         - candidatePhoto = dsfiles('vm_candidate_photos').getBase64('email', vmCandidateEmail, true)
         - if (empty(candidatePhoto))
             - candidatePhoto = ''
-
+    else
+        - warnings.push('Die Bearbeitung Ihres Kandidatenprofils ist erst nach der Annahme Ihrer Kandidatur durch die Kammer möglich.')
+        - cms.userdata.set('vm_application_state','wait_for_mail_address')

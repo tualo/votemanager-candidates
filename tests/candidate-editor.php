@@ -166,12 +166,12 @@ namespace {
     expect($photo(['email' => $email, 'download' => '1']) === 200
         && App::$type === 'application/octet-stream' && App::$body === base64_decode($png), 'Download returns the original photo bytes');
     expect(!isset($get($email)['photoCrop']), 'Without a complete crop the editor shows the original');
-    $db->execute_query('update vm_candidate_profile set foto_x = .1, foto_y = 0, foto_w = .7, foto_h = .8 where email = ?', [$email]);
+    $db->execute_query('update vm_candidate_profile
+        set foto_x = .1, foto_y = 0, foto_w = .7, foto_h = .8, crop_migrated_to_form = 0 where email = ?', [$email]);
+    expect(!isset($get($email)['photoCrop']), 'The editor does not read the legacy table directly');
+    $migrate();
     expect($get($email)['photoCrop'] === ['x' => .1, 'y' => 0.0, 'w' => .7, 'h' => .8],
-        'A crop saved by an older portal after migration is still displayed');
-    $db->execute_query('update vm_candidate_photos set created_at = current_timestamp() + interval 1 day where email = ?', [$email]);
-    expect(!isset($get($email)['photoCrop']), 'A crop older than the current photo is not reused');
-    $db->execute_query('update vm_candidate_photos set created_at = current_timestamp() where email = ?', [$email]);
+        'A crop saved by an older portal after migration is transferred to the central profile');
     expect(Profile::update($email, 'crop', [
         'foto_x' => '.25', 'foto_y' => '0', 'foto_w' => '.5', 'foto_h' => '.75', 'foto_ratio' => '1',
     ]) === null && $get($email)['photoCrop'] === ['x' => .25, 'y' => 0.0, 'w' => .5, 'h' => .75],
@@ -187,7 +187,12 @@ namespace {
     expect($form()['statement'] === 'Backoffice', 'Reinstall does not restore stale legacy content');
     expect(Profile::update($email, 'clearCrop') === null && !isset($form()['foto_x'])
         && $form()['private'] === 'intern', 'Public crop removal only removes crop metadata');
+    $migrate();
     expect(!isset($get($email)['photoCrop']), 'Clearing the crop does not revive a legacy crop');
+    $db->execute_query("update vm_application set form = json_set(form, '$.unterwahlgruppe', '3') where email = ?", [$email]);
+    expect(Profile::update($email, 'profile', ['website' => 'example.invalid']) === null
+        && $form()['website'] === 'example.invalid' && $form()['unterwahlgruppe'] === '3'
+        && $form()['statement'] === 'Backoffice', 'Public profile updates leave omitted and unrelated fields intact');
     expect($call('finalize', $db, $input)['success'] === false && http_response_code() === 409, 'Stale candidate cannot be finalized');
     $input->version = $get($email)['version'];
     $input->message = "Ihre Nachricht\nZweite Zeile";

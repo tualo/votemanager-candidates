@@ -51,22 +51,15 @@ class Candidates extends Applications
     protected static function editorActions(array $record): array
     {
         $db = App::get('session')->getDB()->mysqli;
-        $photo = $db->execute_query('select legacy.foto_x, legacy.foto_y, legacy.foto_w, legacy.foto_h
-            from vm_candidate_photos p
+        $photo = $db->execute_query('select 1 from vm_candidate_photos p
             join ds_files f on f.file_id = p.file_id and f.table_name = ?
-            left join vm_candidate_profile legacy on legacy.email = p.email
-                and legacy.updated_at >= p.created_at
             where p.email = ?', ['vm_candidate_photos', $record['email']]);
         if (!$photo instanceof \mysqli_result) {
             throw new RuntimeException('Kandidatenfoto konnte nicht abgefragt werden.');
         }
-        $legacyCrop = $photo->fetch_assoc();
-        $actions = ['hasPhoto' => $legacyCrop !== null];
-        if ($legacyCrop !== null) {
+        $actions = ['hasPhoto' => $photo->fetch_row() !== null];
+        if ($actions['hasPhoto']) {
             $form = json_decode($record['form'], true, flags: JSON_THROW_ON_ERROR);
-            if (!isset($form['foto_w']) && !isset($form['foto_h'])) {
-                $form = $legacyCrop;
-            }
             if (!empty($form['foto_w']) && !empty($form['foto_h'])) {
                 $crop = [];
                 foreach (['x', 'y', 'w', 'h'] as $key) {

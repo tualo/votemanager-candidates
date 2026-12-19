@@ -108,9 +108,9 @@ Feldkonfiguration angezeigt und kann mit Leserecht heruntergeladen, aber nicht
 im Backoffice verändert werden. Ist ein Bildausschnitt gespeichert, zeigt das
 Backoffice diesen Ausschnitt und lädt ihn als PNG herunter. Ohne gespeicherten
 Ausschnitt steht weiterhin das Original zur Verfügung.
-Wenn ein älteres Portal den Ausschnitt noch in `vm_candidate_profile` speichert,
-liest das Backoffice ihn von dort, sofern er zum aktuellen Foto gehört und im
-Bewerbungs-JSON keine Ausschnittgröße gespeichert ist.
+Beim SQL-Upgrade werden nachträglich im Altbestand gespeicherte Ausschnitte
+einmalig in `vm_application.form` übernommen, sofern sie zum aktuellen Foto
+gehören und im Bewerbungs-JSON noch keine Ausschnittgröße hinterlegt ist.
 
 Weisen Sie `votemanager-candidates.read` für die Ansicht und zusätzlich
 `votemanager-candidates.write` zum Speichern, Finalisieren und Anschreiben zu.
@@ -127,7 +127,7 @@ und `./tm compile --client=<MANDANT>` ausführen. Die aktualisierten Templates
 `vm-candidates-logic`, `vm-candidates-overview` und `vm-application-logic`
 müssen auch bei bestehenden Installationen eingespielt werden: individuelle
 Anpassungen übernehmen oder die jeweiligen Pug-Installer mit `--force`
-ausführen. Beim Wechsel dürfen die alten Profil-Templates nicht parallel
+ausführen. Alte Profil-Templates dürfen während und nach der Umstellung nicht
 weiter in `vm_candidate_profile` schreiben.
 
 ## 6. Kandidatenfoto
