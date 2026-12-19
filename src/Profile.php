@@ -29,7 +29,7 @@ class Profile
             };
             $db = App::get('session')->getDB()?->mysqli
                 ?? throw new RuntimeException('Mandantendatenbank nicht verfügbar.');
-            return self::applyPatch($db, $email, $patch)
+            return self::applyPatch($db, $email, $patch, $action === 'clearCrop')
                 ? null : 'Dieses Profil ist nicht mehr zur Bearbeitung freigegeben.';
         } catch (InvalidArgumentException $e) {
             return $e->getMessage();
@@ -77,17 +77,20 @@ class Profile
         return $patch;
     }
 
-    private static function applyPatch(mysqli $db, string $email, array $patch): bool
+    private static function applyPatch(mysqli $db, string $email, array $patch, bool $clearLegacyCrop): bool
     {
+        $join = $clearLegacyCrop ? 'left join vm_candidate_profile p on p.email = a.email' : '';
+        $clearLegacy = $clearLegacyCrop ? ', p.foto_x = null, p.foto_y = null, p.foto_w = null, p.foto_h = null, p.foto_ratio = null' : '';
         if ($db->execute_query(
-            'update vm_application
-            set form = json_merge_patch(form, convert(cast(? as binary) using utf8mb4)), last_updated_by = email
-            where email = ? and state = ?',
+            "update vm_application a $join
+            set a.form = json_merge_patch(a.form, convert(cast(? as binary) using utf8mb4)),
+                a.last_updated_by = a.email $clearLegacy
+            where a.email = ? and a.state = ?",
             [json_encode($patch, JSON_THROW_ON_ERROR), $email, self::ACCEPTED]
         ) !== true) {
             throw new RuntimeException('Profilangaben konnten nicht gespeichert werden.');
         }
-        if ($db->affected_rows === 1) {
+        if ($db->affected_rows > 0) {
             return true;
         }
         return $db->execute_query(

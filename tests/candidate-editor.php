@@ -101,7 +101,9 @@ namespace {
     $db->query("insert into vm_candidates_fields values
         ('statement', 'Statement', 'langtext', 0, 1, 1, 'Profil', 1),
         ('private', 'Intern', 'text', 0, 0, 0, 'Profil', 2)");
-    $db->query('create temporary table vm_candidate_photos (email varchar(255) primary key, file_id varchar(36))');
+    $db->query('create temporary table vm_candidate_photos (
+        email varchar(255) primary key, file_id varchar(36), created_at timestamp default current_timestamp()
+    )');
     $db->query('create temporary table ds_files (file_id varchar(36) primary key, table_name varchar(255), name varchar(255))');
     $db->query('create temporary table ds_files_data (file_id varchar(36) primary key, data text)');
     $db->query('create temporary table ds_files_data_chunks (file_id varchar(36), page int, data text)');
@@ -145,7 +147,7 @@ namespace {
         'Candidate editor uses its own visible fields and actions');
     expect($data['hasPhoto'] === false, 'Editor reports a missing photo separately from the editable fields');
     $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
-    $db->execute_query('insert into vm_candidate_photos values (?, ?), (?, ?)', [$email, 'photo', 'unreleased@example.invalid', 'photo']);
+    $db->execute_query('insert into vm_candidate_photos (email, file_id) values (?, ?), (?, ?)', [$email, 'photo', 'unreleased@example.invalid', 'photo']);
     $db->query("insert into ds_files values ('photo', 'vm_candidate_photos', 'Kandidatenfoto.png')");
     $db->query("insert into ds_files_data values ('photo', 'chunks')");
     $db->execute_query('insert into ds_files_data_chunks values (?, 1, ?), (?, 0, ?)',
@@ -164,6 +166,12 @@ namespace {
     expect($photo(['email' => $email, 'download' => '1']) === 200
         && App::$type === 'application/octet-stream' && App::$body === base64_decode($png), 'Download returns the original photo bytes');
     expect(!isset($get($email)['photoCrop']), 'Without a complete crop the editor shows the original');
+    $db->execute_query('update vm_candidate_profile set foto_x = .1, foto_y = 0, foto_w = .7, foto_h = .8 where email = ?', [$email]);
+    expect($get($email)['photoCrop'] === ['x' => .1, 'y' => 0.0, 'w' => .7, 'h' => .8],
+        'A crop saved by an older portal after migration is still displayed');
+    $db->execute_query('update vm_candidate_photos set created_at = current_timestamp() + interval 1 day where email = ?', [$email]);
+    expect(!isset($get($email)['photoCrop']), 'A crop older than the current photo is not reused');
+    $db->execute_query('update vm_candidate_photos set created_at = current_timestamp() where email = ?', [$email]);
     expect(Profile::update($email, 'crop', [
         'foto_x' => '.25', 'foto_y' => '0', 'foto_w' => '.5', 'foto_h' => '.75', 'foto_ratio' => '1',
     ]) === null && $get($email)['photoCrop'] === ['x' => .25, 'y' => 0.0, 'w' => .5, 'h' => .75],
@@ -179,6 +187,7 @@ namespace {
     expect($form()['statement'] === 'Backoffice', 'Reinstall does not restore stale legacy content');
     expect(Profile::update($email, 'clearCrop') === null && !isset($form()['foto_x'])
         && $form()['private'] === 'intern', 'Public crop removal only removes crop metadata');
+    expect(!isset($get($email)['photoCrop']), 'Clearing the crop does not revive a legacy crop');
     expect($call('finalize', $db, $input)['success'] === false && http_response_code() === 409, 'Stale candidate cannot be finalized');
     $input->version = $get($email)['version'];
     $input->message = "Ihre Nachricht\nZweite Zeile";

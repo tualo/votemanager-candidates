@@ -108,6 +108,9 @@ Feldkonfiguration angezeigt und kann mit Leserecht heruntergeladen, aber nicht
 im Backoffice verändert werden. Ist ein Bildausschnitt gespeichert, zeigt das
 Backoffice diesen Ausschnitt und lädt ihn als PNG herunter. Ohne gespeicherten
 Ausschnitt steht weiterhin das Original zur Verfügung.
+Wenn ein älteres Portal den Ausschnitt noch in `vm_candidate_profile` speichert,
+liest das Backoffice ihn von dort, sofern er zum aktuellen Foto gehört und im
+Bewerbungs-JSON keine Ausschnittgröße gespeichert ist.
 
 Weisen Sie `votemanager-candidates.read` für die Ansicht und zusätzlich
 `votemanager-candidates.write` zum Speichern, Finalisieren und Anschreiben zu.
