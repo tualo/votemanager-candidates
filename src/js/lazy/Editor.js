@@ -46,6 +46,7 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
 
     croppedPhotoConfig: function (photoUrl, crop) {
         const view = this;
+        let canvas;
         let objectUrl;
         return {
             xtype: 'fieldset',
@@ -59,27 +60,46 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
                 itemId: 'cropDownload',
                 text: 'Foto herunterladen',
                 disabled: true,
-                handler: function () {
-                    const link = document.createElement('a');
-                    link.href = objectUrl;
-                    link.download = 'Kandidatenfoto-Ausschnitt.png';
-                    link.click();
+                handler: function (button) {
+                    button.disable();
+                    canvas.toBlob(blob => {
+                        if (button.destroyed || button.destroying) {
+                            return;
+                        }
+                        button.enable();
+                        if (!blob) {
+                            view.showError(new Error('Der Bildausschnitt kann nicht als PNG gespeichert werden.'));
+                            return;
+                        }
+                        if (objectUrl) {
+                            URL.revokeObjectURL(objectUrl);
+                        }
+                        objectUrl = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = objectUrl;
+                        link.download = 'Kandidatenfoto-Ausschnitt.png';
+                        link.click();
+                    }, 'image/png');
                 }
             }],
             listeners: {
                 afterrender: async function (fieldset) {
                     const preview = fieldset.down('#cropPreview');
                     try {
-                        const { canvas, blob } = await view.cropPhoto(photoUrl, crop);
-                        if (fieldset.destroyed) {
+                        canvas = await view.cropPhoto(photoUrl, crop);
+                        if (fieldset.destroyed || fieldset.destroying) {
                             return;
                         }
-                        objectUrl = URL.createObjectURL(blob);
-                        preview.update('');
                         canvas.setAttribute('role', 'img');
                         canvas.setAttribute('aria-label', 'Gewählter Ausschnitt des Kandidatenfotos');
-                        Object.assign(canvas.style, { display: 'block', maxWidth: '100%', maxHeight: '220px', objectFit: 'contain' });
-                        preview.getEl().dom.appendChild(canvas);
+                        Object.assign(canvas.style, {
+                            display: 'block',
+                            width: Math.min(canvas.width, canvas.width * 220 / canvas.height) + 'px',
+                            maxWidth: '100%',
+                            height: 'auto'
+                        });
+                        preview.getEl().dom.replaceChildren(canvas);
+                        fieldset.updateLayout();
                         fieldset.down('#cropDownload').enable();
                     } catch (error) {
                         if (!fieldset.destroyed) {
@@ -120,15 +140,7 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
             throw new Error('Der Bildausschnitt kann im Browser nicht erstellt werden.');
         }
         context.drawImage(image, x, y, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-        return new Promise((resolve, reject) => {
-            canvas.toBlob(blob => {
-                if (blob) {
-                    resolve({ canvas, blob });
-                } else {
-                    reject(new Error('Der Bildausschnitt kann nicht als PNG gespeichert werden.'));
-                }
-            }, 'image/png');
-        });
+        return canvas;
     },
 
     actionButtons: function (data, email, submit) {
