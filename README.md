@@ -104,8 +104,10 @@ Pflichtfeld sowie Sicht- und Bearbeitbarkeit. Die Standardinstallation legt kein
 Felddefinitionen an. Optional ergänzt [dieses SQL-Skript](src/sql/seed_vm_candidates_fields.sql)
 nach der Installation alle elf Eingabefelder des Profilformulars. Bestehende
 Felddefinitionen bleiben unverändert. Das Kandidatenfoto wird unabhängig von der
-Feldkonfiguration angezeigt und kann mit Leserecht als Originaldatei heruntergeladen,
-aber nicht im Backoffice verändert werden.
+Feldkonfiguration angezeigt und kann mit Leserecht heruntergeladen, aber nicht
+im Backoffice verändert werden. Ist ein Bildausschnitt gespeichert, zeigt das
+Backoffice diesen Ausschnitt und lädt ihn als PNG herunter. Ohne gespeicherten
+Ausschnitt steht weiterhin das Original zur Verfügung.
 
 Weisen Sie `votemanager-candidates.read` für die Ansicht und zusätzlich
 `votemanager-candidates.write` zum Speichern, Finalisieren und Anschreiben zu.

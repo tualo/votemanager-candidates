@@ -58,6 +58,20 @@ class Candidates extends Applications
             throw new RuntimeException('Kandidatenfoto konnte nicht abgefragt werden.');
         }
         $actions = ['hasPhoto' => $photo->fetch_row() !== null];
+        if ($actions['hasPhoto']) {
+            $form = json_decode($record['form'], true, flags: JSON_THROW_ON_ERROR);
+            if (!empty($form['foto_w']) && !empty($form['foto_h'])) {
+                $crop = [];
+                foreach (['x', 'y', 'w', 'h'] as $key) {
+                    $value = $form['foto_' . $key] ?? (in_array($key, ['x', 'y'], true) ? 0 : null);
+                    if (!is_numeric($value) || $value < 0 || $value > 1) {
+                        throw new RuntimeException('Ungültiger gespeicherter Bildausschnitt.');
+                    }
+                    $crop[$key] = (float) $value;
+                }
+                $actions['photoCrop'] = $crop;
+            }
+        }
         if (!Route::canAccessByScope(self::writeScope())) {
             return $actions;
         }

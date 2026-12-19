@@ -7,7 +7,8 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     showEditor: function (email, data) {
         const photo = {
             field_type: 'candidate-photo',
-            value: data.hasPhoto ? this.routePath + 'photo?' + new URLSearchParams({ email: email }) : null
+            value: data.hasPhoto ? this.routePath + 'photo?' + new URLSearchParams({ email: email }) : null,
+            crop: data.photoCrop
         };
         this.callParent([email, { ...data, fields: [photo, ...data.fields] }]);
     },
@@ -17,6 +18,9 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
             return this.callParent(arguments);
         }
         const photoUrl = field.value;
+        if (photoUrl && field.crop) {
+            return this.croppedPhotoConfig(photoUrl, field.crop);
+        }
         return {
             xtype: 'fieldset',
             title: 'Kandidatenfoto',
@@ -38,6 +42,93 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
                 html: 'Kein Kandidatenfoto vorhanden.'
             }]
         };
+    },
+
+    croppedPhotoConfig: function (photoUrl, crop) {
+        const view = this;
+        let objectUrl;
+        return {
+            xtype: 'fieldset',
+            title: 'Kandidatenfoto',
+            items: [{
+                xtype: 'component',
+                itemId: 'cropPreview',
+                html: 'Bildausschnitt wird geladen …'
+            }, {
+                xtype: 'button',
+                itemId: 'cropDownload',
+                text: 'Foto herunterladen',
+                disabled: true,
+                handler: function () {
+                    const link = document.createElement('a');
+                    link.href = objectUrl;
+                    link.download = 'Kandidatenfoto-Ausschnitt.png';
+                    link.click();
+                }
+            }],
+            listeners: {
+                afterrender: async function (fieldset) {
+                    const preview = fieldset.down('#cropPreview');
+                    try {
+                        const { canvas, blob } = await view.cropPhoto(photoUrl, crop);
+                        if (fieldset.destroyed) {
+                            return;
+                        }
+                        objectUrl = URL.createObjectURL(blob);
+                        preview.update('');
+                        canvas.setAttribute('role', 'img');
+                        canvas.setAttribute('aria-label', 'Gewählter Ausschnitt des Kandidatenfotos');
+                        Object.assign(canvas.style, { display: 'block', maxWidth: '100%', maxHeight: '220px', objectFit: 'contain' });
+                        preview.getEl().dom.appendChild(canvas);
+                        fieldset.down('#cropDownload').enable();
+                    } catch (error) {
+                        if (!fieldset.destroyed) {
+                            preview.update('Der Bildausschnitt konnte nicht geladen werden.');
+                            view.showError(error);
+                        }
+                    }
+                },
+                destroy: function () {
+                    if (objectUrl) {
+                        URL.revokeObjectURL(objectUrl);
+                    }
+                }
+            }
+        };
+    },
+
+    cropPhoto: async function (photoUrl, crop) {
+        const image = new Image();
+        image.src = photoUrl;
+        await image.decode();
+
+        const width = image.naturalWidth;
+        const height = image.naturalHeight;
+        const x = Math.round(crop.x * width);
+        const y = Math.round(crop.y * height);
+        const cropWidth = Math.min(width, Math.round((crop.x + crop.w) * width)) - x;
+        const cropHeight = Math.min(height, Math.round((crop.y + crop.h) * height)) - y;
+        if (cropWidth <= 0 || cropHeight <= 0) {
+            throw new Error('Der gespeicherte Bildausschnitt liegt außerhalb des Fotos.');
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = cropWidth;
+        canvas.height = cropHeight;
+        const context = canvas.getContext('2d');
+        if (!context) {
+            throw new Error('Der Bildausschnitt kann im Browser nicht erstellt werden.');
+        }
+        context.drawImage(image, x, y, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => {
+                if (blob) {
+                    resolve({ canvas, blob });
+                } else {
+                    reject(new Error('Der Bildausschnitt kann nicht als PNG gespeichert werden.'));
+                }
+            }, 'image/png');
+        });
     },
 
     actionButtons: function (data, email, submit) {

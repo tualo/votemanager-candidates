@@ -163,6 +163,11 @@ namespace {
         && App::$type === 'image/png' && App::$body === base64_decode($png), 'Read-only user can preview the chunked photo');
     expect($photo(['email' => $email, 'download' => '1']) === 200
         && App::$type === 'application/octet-stream' && App::$body === base64_decode($png), 'Download returns the original photo bytes');
+    expect(!isset($get($email)['photoCrop']), 'Without a complete crop the editor shows the original');
+    expect(Profile::update($email, 'crop', [
+        'foto_x' => '.25', 'foto_y' => '0', 'foto_w' => '.5', 'foto_h' => '.75', 'foto_ratio' => '1',
+    ]) === null && $get($email)['photoCrop'] === ['x' => .25, 'y' => 0.0, 'w' => .5, 'h' => .75],
+        'Editor receives normalized crop coordinates without adding editable fields');
     expect($photo(['email' => 'unreleased@example.invalid']) === 404 && App::$body === '', 'Unreleased candidate photo stays private');
     Route::$scopes = [];
     expect($photo(['email' => $email]) === 403 && App::$body === '', 'Photo cannot be accessed without the read scope');
