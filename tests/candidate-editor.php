@@ -5,6 +5,7 @@ namespace Tualo\Office\Basic {
     {
         public static array $routes = [];
         public static array $scopes = ['votemanager-candidates.read', 'votemanager-candidates.write'];
+        public static bool $finished = false;
 
         public static function add(string $path, callable $handler, array $methods, bool $session, array $inputs = [], string $scope = 'basic'): void
         {
@@ -28,6 +29,8 @@ namespace Tualo\Office\Basic {
     {
         public static \mysqli $db;
         public static array $results = [];
+        public static string $body = '';
+        public static string $type = '';
 
         public static function get(string $key): object
         {
@@ -44,7 +47,8 @@ namespace Tualo\Office\Basic {
             };
         }
 
-        public static function contenttype(string $type): void {}
+        public static function contenttype(string $type): void { self::$type = $type; }
+        public static function body(string $body): void { self::$body = $body; }
         public static function result(string $key, mixed $value): void { self::$results[$key] = $value; }
     }
 }
@@ -97,6 +101,10 @@ namespace {
     $db->query("insert into vm_candidates_fields values
         ('statement', 'Statement', 'langtext', 0, 1, 1, 'Profil', 1),
         ('private', 'Intern', 'text', 0, 0, 0, 'Profil', 2)");
+    $db->query('create temporary table vm_candidate_photos (email varchar(255) primary key, file_id varchar(36))');
+    $db->query('create temporary table ds_files (file_id varchar(36) primary key, table_name varchar(255), name varchar(255))');
+    $db->query('create temporary table ds_files_data (file_id varchar(36) primary key, data text)');
+    $db->query('create temporary table ds_files_data_chunks (file_id varchar(36), page int, data text)');
     $ddl = file_get_contents(__DIR__ . '/../src/sql/install/ddl.sql');
     preg_match('/create table if not exists `vm_candidate_profile`.*?;\s/s', $ddl, $legacy);
     $db->query(str_replace('create table if not exists', 'create temporary table', preg_replace(
@@ -135,6 +143,30 @@ namespace {
     $data = $get($email);
     expect(array_column($data['fields'], 'field_name') === ['statement'] && isset($data['finalizeDialog'], $data['messageDialog']),
         'Candidate editor uses its own visible fields and actions');
+    expect($data['hasPhoto'] === false, 'Editor reports a missing photo separately from the editable fields');
+    $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
+    $db->execute_query('insert into vm_candidate_photos values (?, ?), (?, ?)', [$email, 'photo', 'unreleased@example.invalid', 'photo']);
+    $db->query("insert into ds_files values ('photo', 'vm_candidate_photos', 'Kandidatenfoto.png')");
+    $db->query("insert into ds_files_data values ('photo', 'chunks')");
+    $db->execute_query('insert into ds_files_data_chunks values (?, 1, ?), (?, 0, ?)',
+        ['photo', substr($png, 40), 'photo', 'data:image/png;base64,' . substr($png, 0, 40)]);
+    $photoRoute = Route::$routes['get /votemanager-candidates/photo'];
+    expect(array_slice($photoRoute, 1) === [true, 'votemanager-candidates.read'], 'Photo route requires candidate read scope');
+    $photo = static function (array $query) use ($photoRoute): int {
+        $_GET = $query;
+        App::$body = '';
+        $photoRoute[0]();
+        return http_response_code();
+    };
+    Route::$scopes = ['votemanager-candidates.read'];
+    expect($get($email)['hasPhoto'] === true && $photo(['email' => $email]) === 200
+        && App::$type === 'image/png' && App::$body === base64_decode($png), 'Read-only user can preview the chunked photo');
+    expect($photo(['email' => $email, 'download' => '1']) === 200
+        && App::$type === 'application/octet-stream' && App::$body === base64_decode($png), 'Download returns the original photo bytes');
+    expect($photo(['email' => 'unreleased@example.invalid']) === 404 && App::$body === '', 'Unreleased candidate photo stays private');
+    Route::$scopes = [];
+    expect($photo(['email' => $email]) === 403 && App::$body === '', 'Photo cannot be accessed without the read scope');
+    Route::$scopes = ['votemanager-candidates.read', 'votemanager-candidates.write'];
     $call = static fn(string $method, mixed ...$args) => (new ReflectionMethod(Candidates::class, $method))->invoke(null, ...$args);
     $input = (object) ['email' => $email, 'version' => $data['version'], 'changes' => (object) ['statement' => 'Backoffice']];
     expect($call('saveRecord', $db, $input) === [], 'Candidate editor saves to central JSON');

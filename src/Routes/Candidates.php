@@ -37,6 +37,7 @@ class Candidates extends Applications
     public static function register()
     {
         self::registerEditorRoutes(dirname(__DIR__) . '/js/lazy/Editor.js');
+        Route::add(self::PATH . '/photo', self::servePhoto(...), ['get'], true, [], self::scope());
         self::registerWriteRoute('/finalize', self::finalize(...));
         self::registerWriteRoute('/message', static fn(mysqli $db, stdClass $input) =>
             self::message($db, $input, self::sendTemplateMail(...)));
@@ -49,10 +50,17 @@ class Candidates extends Applications
 
     protected static function editorActions(array $record): array
     {
-        if (!Route::canAccessByScope(self::writeScope())) {
-            return [];
+        $db = App::get('session')->getDB()->mysqli;
+        $photo = $db->execute_query('select 1 from vm_candidate_photos p
+            join ds_files f on f.file_id = p.file_id and f.table_name = ?
+            where p.email = ?', ['vm_candidate_photos', $record['email']]);
+        if (!$photo instanceof \mysqli_result) {
+            throw new RuntimeException('Kandidatenfoto konnte nicht abgefragt werden.');
         }
-        $actions = [];
+        $actions = ['hasPhoto' => $photo->fetch_row() !== null];
+        if (!Route::canAccessByScope(self::writeScope())) {
+            return $actions;
+        }
         if (self::canEdit($record)) {
             $actions['finalizeDialog'] = self::texts('finalize', ['title', 'message', 'confirm', 'cancel']);
         }
@@ -62,6 +70,84 @@ class Candidates extends Applications
             ]) + ['maxLength' => self::MESSAGE_LIMIT];
         }
         return $actions;
+    }
+
+    private static function servePhoto(): void
+    {
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        Route::$finished = true;
+        if (!Route::canAccessByScope(self::scope())) {
+            http_response_code(403);
+            return;
+        }
+
+        try {
+            $email = self::email($_GET['email'] ?? null);
+            $file = self::photoFile(App::get('session')->getDB()->mysqli, $email);
+        } catch (InvalidArgumentException) {
+            http_response_code(400);
+            return;
+        } catch (RuntimeException $e) {
+            App::logger('VoteManagerCandidates')->error('Kandidatenfoto konnte nicht geladen werden.', [
+                'errorType' => $e::class,
+                'code' => $e->getCode(),
+            ]);
+            http_response_code(500);
+            return;
+        }
+        if ($file === null) {
+            http_response_code(404);
+            return;
+        }
+
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($file['content']);
+        $isPreviewable = in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'], true);
+        if (($_GET['download'] ?? null) === '1') {
+            $name = basename(str_replace('\\', '/', $file['name'])) ?: 'Kandidatenfoto';
+            header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($name));
+            App::contenttype('application/octet-stream');
+        } elseif ($isPreviewable) {
+            App::contenttype($mime);
+        } else {
+            http_response_code(415);
+            return;
+        }
+        http_response_code(200);
+        App::body($file['content']);
+    }
+
+    private static function photoFile(mysqli $db, string $email): ?array
+    {
+        $result = $db->execute_query('select f.file_id, f.name, d.data
+            from vm_application a ' . self::releasedJoin() . '
+            join vm_candidate_photos p on p.email = a.email
+            join ds_files f on f.file_id = p.file_id and f.table_name = ?
+            join ds_files_data d on d.file_id = f.file_id
+            where a.email = ?', ['vm_candidate_photos', $email]);
+        if (!$result instanceof \mysqli_result) {
+            throw new RuntimeException('Kandidatenfoto konnte nicht abgefragt werden.');
+        }
+        $file = $result->fetch_assoc();
+        if ($file === null) {
+            return null;
+        }
+        $encoded = $file['data'];
+        if ($encoded === 'chunks') {
+            $chunks = $db->execute_query('select data from ds_files_data_chunks where file_id = ? order by page', [$file['file_id']]);
+            if (!$chunks instanceof \mysqli_result) {
+                throw new RuntimeException('Dateiteile des Kandidatenfotos konnten nicht abgefragt werden.');
+            }
+            $encoded = implode('', array_column($chunks->fetch_all(MYSQLI_ASSOC), 'data'));
+        }
+        if (str_starts_with($encoded, 'data:')) {
+            $encoded = explode(',', $encoded, 2)[1] ?? '';
+        }
+        $content = base64_decode($encoded, true);
+        if ($content === false || $content === '') {
+            throw new RuntimeException('Ungültige Bilddaten für Kandidatenfoto.');
+        }
+        return ['name' => $file['name'] ?? '', 'content' => $content];
     }
 
     private static function texts(string $section, array $keys): array

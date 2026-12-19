@@ -4,6 +4,42 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     routePath: './votemanager-candidates/',
     editorTitle: 'Kandidatur',
 
+    showEditor: function (email, data) {
+        const photo = {
+            field_type: 'candidate-photo',
+            value: data.hasPhoto ? this.routePath + 'photo?' + new URLSearchParams({ email: email }) : null
+        };
+        this.callParent([email, { ...data, fields: [photo, ...data.fields] }]);
+    },
+
+    fieldConfig: function (field, editable) {
+        if (field.field_type !== 'candidate-photo') {
+            return this.callParent(arguments);
+        }
+        const photoUrl = field.value;
+        return {
+            xtype: 'fieldset',
+            title: 'Kandidatenfoto',
+            items: photoUrl ? [{
+                xtype: 'component',
+                autoEl: {
+                    tag: 'img',
+                    src: photoUrl,
+                    alt: 'Kandidatenfoto (Vorschau)',
+                    style: { display: 'block', maxWidth: '100%', maxHeight: '220px' }
+                }
+            }, {
+                xtype: 'button',
+                text: 'Foto herunterladen',
+                href: photoUrl + '&download=1',
+                hrefTarget: '_blank'
+            }] : [{
+                xtype: 'component',
+                html: 'Kein Kandidatenfoto vorhanden.'
+            }]
+        };
+    },
+
     actionButtons: function (data, email, submit) {
         const encode = Ext.String.htmlEncode;
         const buttons = [];

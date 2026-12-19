@@ -7,12 +7,18 @@ mixin candidatePhotoBox(cssClass)
     - var hasCrop = false
     if ((!empty(profildata['foto_w'])) && (!empty(profildata['foto_h'])))
         - hasCrop = true
-    if ((candidatePhoto != '') && hasCrop)
-        div(class='profile-photo profile-photo--cropped ' + cssClass, data-crop-x=profildata.foto_x, data-crop-y=profildata.foto_y, data-crop-w=profildata.foto_w, data-crop-h=profildata.foto_h, data-crop-ratio=profildata.foto_ratio)
+    - var isCropped = ((candidatePhoto != '') && hasCrop)
+    - var photoStateClass = isCropped ? ' profile-photo--cropped' : (candidatePhoto == '' ? ' profile-photo--empty' : '')
+    div(class='profile-photo ' + cssClass + photoStateClass,
+        data-crop-x=isCropped ? profildata.foto_x : null,
+        data-crop-y=isCropped ? profildata.foto_y : null,
+        data-crop-w=isCropped ? profildata.foto_w : null,
+        data-crop-h=isCropped ? profildata.foto_h : null,
+        data-crop-ratio=isCropped ? profildata.foto_ratio : null)
+        if (candidatePhoto != '')
             img(src=candidatePhoto, alt='Kandidatenfoto')
-    else if (candidatePhoto != '')
-        div(class='profile-photo ' + cssClass)
-            img(src=candidatePhoto, alt='Kandidatenfoto')
-    else
-        div(class='profile-photo profile-photo--empty ' + cssClass)
+        else
             span Kein Foto
+        a.profile-photo__edit(href='?view=photo', aria-label=text('vm/candidates/overview/edit-photo'))
+            svg(viewBox='0 0 24 24', aria-hidden='true', focusable='false')
+                path(fill='none', stroke='currentColor', stroke-width='2', stroke-linecap='round', stroke-linejoin='round', d='M14 5l5 5M4 20l5-1 12-12-5-5L4 14z')

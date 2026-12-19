@@ -6,87 +6,83 @@
 
 header.card__header
     h1
-        | Herzlich willkommen
+        | #{text('vm/candidates/edit-form/welcome')}
         br
-        | in Ihrem persönlichen Bereich.
-    a.logout-link(href='?action=logout') Abmelden
+        | #{text('vm/candidates/edit-form/welcome-subtitle')}
+    a.logout-link(href='?action=logout')= text('vm/candidates/edit-form/logout')
 
-p.card__intro Bis 25.02.2027 können Sie über dieses Online-Formular Ihr persönliches Profil ergänzen.
+p.card__intro= text('vm/candidates/edit-form/intro')
 
-h2 Ihre Angaben
+h2= text('vm/candidates/edit-form/details-heading')
 
-p.card__intro
-    | Ergänzen Sie Ihr persönliches Profil für Ihre Kandidatur und stellen Sie sich durch Veröffentlichung in den verschiedensten IHK-Medien
-    | Ihren Wählerinnen und Wähler vor. Diese Angaben sind freiwillig und können bis zum 25. Februar 2027 ergänzt werden.
+.card__intro !{textMarkdown('vm/candidates/edit-form/details-intro')}
 
 form.use-cms-preloader(method='post', action=vmFormAction)
 
     .form-field.form-field--medium
-        label(for='unternehmenstaetigkeit') Unternehmenstätigkeit 
-            span.optional – max. 50 Zeichen
+        label(for='unternehmenstaetigkeit') #{text('vm/candidates/edit-form/unternehmenstaetigkeit') + ' '}
+            span.optional= text('vm/candidates/edit-form/max-50')
         input#unternehmenstaetigkeit(type='text', name='unternehmenstaetigkeit', maxlength='50', value=profildata.unternehmenstaetigkeit)
 
     .form-field
-        label(for='beschaeftigte') Beschäftigte am Standort Berlin
+        label(for='beschaeftigte')= text('vm/candidates/edit-form/beschaeftigte')
         select#beschaeftigte(name='beschaeftigte')
-            option(value='') Anzahl auswählen
+            option(value='')= text('vm/candidates/edit-form/beschaeftigte-placeholder')
             each anzahl in beschaeftigte_liste
                 option(value=anzahl.id, selected=(profildata.beschaeftigte==anzahl.id)) #{anzahl.name}
 
-    .form-field
-        label(for='unterwahlgruppe') Unterwahlgruppe 
-            span.optional – optional
-        select#unterwahlgruppe(name='unterwahlgruppe')
-            option(value='') Wahlgruppe auswählen
-            each uwg in unterwahlgruppen
-                option(value=uwg.id, data-wahlgruppe=uwg.wahlgruppe, selected=(profildata.unterwahlgruppe==uwg.id)) #{uwg.name}
+    //-
+        .form-field
+            label(for='unterwahlgruppe') #{text('vm/candidates/edit-form/unterwahlgruppe') + ' '}
+                //-
+                    span.optional= text('vm/candidates/edit-form/optional')
+            select#unterwahlgruppe(name='unterwahlgruppe',disabled=true)
+                option(value='')= text('vm/candidates/edit-form/unterwahlgruppe-placeholder')
+                each uwg in unterwahlgruppen
+                    option(value=uwg.id, data-wahlgruppe=uwg.wahlgruppe, selected=(profildata.unterwahlgruppe==uwg.id)) #{uwg.name}
 
     a.photo-link-box(href='?view=photo')
-        span Kandidatenfoto – Hochladen und Bildausschnitt wählen
+        span= text('vm/candidates/edit-form/photo-link')
 
     .form-field
-        label(for='bezirk') Bezirk 
-            span.optional – In welchem Bezirk ist Ihr Unternehmen ansässig?
+        label(for='bezirk') #{text('vm/candidates/edit-form/bezirk') + ' '}
+            span.optional= text('vm/candidates/edit-form/bezirk-hint')
         select#bezirk(name='bezirk')
-            option(value='') Bezirk auswählen
+            option(value='')= text('vm/candidates/edit-form/bezirk-placeholder')
             each bez in bezirke
                 option(value=bez.id, selected=(profildata.bezirk==bez.id)) #{bez.name}
 
     .form-field
-        label(for='website') Website des Unternehmens
-        input#website(type='text', name='website', placeholder='www.mustername.de', value=profildata.website)
+        label(for='website')= text('vm/candidates/edit-form/website')
+        input#website(type='text', name='website', placeholder=text('vm/candidates/edit-form/website-placeholder'), value=profildata.website)
 
     .form-field
-        label(for='linkedin') LinkedIn
-        input#linkedin(type='text', name='linkedin', placeholder='www.linkedin.com/mustername', value=profildata.linkedin)
+        label(for='linkedin')= text('vm/candidates/edit-form/linkedin')
+        input#linkedin(type='text', name='linkedin', placeholder=text('vm/candidates/edit-form/linkedin-placeholder'), value=profildata.linkedin)
 
     .form-field
-        label(for='instagram') Instagram
-        input#instagram(type='text', name='instagram', placeholder='www.instagram.com/mustername', value=profildata.instagram)
+        label(for='instagram')= text('vm/candidates/edit-form/instagram')
+        input#instagram(type='text', name='instagram', placeholder=text('vm/candidates/edit-form/instagram-placeholder'), value=profildata.instagram)
 
     .form-field
-        label(for='tiktok') TikTok
-        input#tiktok(type='text', name='tiktok', placeholder='www.tiktok.com/@mustername', value=profildata.tiktok)
+        label(for='tiktok')= text('vm/candidates/edit-form/tiktok')
+        input#tiktok(type='text', name='tiktok', placeholder=text('vm/candidates/edit-form/tiktok-placeholder'), value=profildata.tiktok)
 
     .form-field
-        label(for='facebook') Facebook
-        input#facebook(type='text', name='facebook', placeholder='de-de.facebook.com/mustername', value=profildata.facebook)
+        label(for='facebook')= text('vm/candidates/edit-form/facebook')
+        input#facebook(type='text', name='facebook', placeholder=text('vm/candidates/edit-form/facebook-placeholder'), value=profildata.facebook)
 
     .form-field.form-field--medium
-        label(for='wahlslogan') Mein Wahlslogan 
-            span.optional – max. 50 Zeichen
+        label(for='wahlslogan') #{text('vm/candidates/edit-form/wahlslogan') + ' '}
+            span.optional= text('vm/candidates/edit-form/max-50')
         input#wahlslogan(type='text', name='wahlslogan', maxlength='50', value=profildata.wahlslogan)
-        p.form-field__hint
-            | Mit welchem kurzen Slogan/Stichwort möchten Sie Ihr Profil ergänzen? Nur diese (und nicht das
-            | lange Statement) wird in der gedruckten Kandidatenübersicht mit den Wahlunterlagen verschickt.
+        p.form-field__hint= text('vm/candidates/edit-form/wahlslogan-hint')
 
     .form-field
-        label(for='statement') Das will ich für die Berliner Wirtschaft erreichen 
-            span.optional – max. 500 Zeichen
+        label(for='statement') #{text('vm/candidates/edit-form/statement') + ' '}
+            span.optional= text('vm/candidates/edit-form/max-500')
         textarea#statement(name='statement', maxlength='500') #{profildata.statement}
-        p.form-field__hint
-            | Formulieren Sie hier Ihr individuelles Statement, z. B. was Ihnen als Unternehmerin oder Unternehmer wichtig ist oder wie sie sich jetzt schon für den Standort engagieren.
-            | Dieses ist Teil des digitalen Kandidatenprofils und wird auf der Wahlwebseite und im Stimmzettel veröffentlicht.
+        p.form-field__hint= text('vm/candidates/edit-form/statement-hint')
 
     .button-row.sticky
-        button.button.button--primary(type='submit', name='action', value='Speichern') Speichern
+        button.button.button--primary(type='submit', name='action', value='Speichern')= text('vm/candidates/edit-form/save')

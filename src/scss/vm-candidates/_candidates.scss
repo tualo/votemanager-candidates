@@ -65,6 +65,33 @@
     font-size: 0.9rem;
 }
 
+.profile-photo__edit {
+    position: absolute;
+    right: 0.375rem;
+    bottom: 0.375rem;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    color: #ffffff;
+    background: $vm-primary;
+
+    svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    &:hover,
+    &:focus-visible {
+        color: #ffffff;
+        background: $vm-primary;
+        outline: 2px solid $vm-accent;
+        outline-offset: 1px;
+    }
+}
+
 // ---------- Vorschau-Karten ----------
 
 .preview-row {

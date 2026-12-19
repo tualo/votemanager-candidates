@@ -32,7 +32,7 @@ Paket-eigene Commands (auch einzeln aufrufbar):
 | Command | Zweck |
 |---|---|
 | `install-sql-votemanager-candidates --client=<MANDANT>` | installiert die Feldkonfiguration und Fototabelle und übernimmt vorhandene Profile ins Bewerbungs-JSON |
-| `install-pug-votemanager-candidates --client=<MANDANT> [--force]` | installiert die Pug-Templates und ergänzt fehlende Backoffice-Texte |
+| `install-pug-votemanager-candidates --client=<MANDANT> [--force]` | installiert die Pug-Templates und ergänzt fehlende Texte für Profilübersicht, Profilformular und Backoffice |
 | `install-scss-votemanager-candidates --client=<MANDANT> [--force]` | installiert die SCSS-Dateien in die Tabelle `scss` |
 | `install-sql-votemanager-candidates-initial --client=<MANDANT>` | legt die CMS-Seite `/profil` samt Middleware an (einmalig) |
 
@@ -66,8 +66,13 @@ Abweichungen der Profilplattform:
 | `vmPortalTitle` | Seitentitel der Profilplattform |
 | `vmFormAction` | Pfad der CMS-Seite (Formular-Ziel) |
 | `vmStylesheet` | Stylesheet (`./scss/vm.candidates.min.css`) |
-| `vmWahlwebsiteUrl`, `vmWahlwebsiteLabel` | Link zur Wahlwebsite in der Vorschau (leer = kein Link) |
+| `vmWahlwebsiteUrl`, `vmWahlwebsiteLabel` | Link zur Wahlwebsite in der Vorschau (URL leer = kein Link; Label leer = Standardtext aus `#pugtexts`) |
 | `vmWerbemittelUrl` | Ziel des Buttons „Individuelle Werbemittel erstellen"; leer = Button ausgeblendet |
+
+Die Texte der Profilübersicht liegen in `#pugtexts` unter `vm/candidates/overview/`.
+Die Texte des Profilformulars liegen unter `vm/candidates/edit-form/`.
+Der Pug-Import übernimmt einen vorhandenen Fußtext aus `vm/candidates/overview_foot`,
+sofern der neue Schlüssel `vm/candidates/overview/footer` noch nicht belegt ist.
 
 ## 4. Zugriff und Status
 
@@ -95,7 +100,12 @@ Unter `#votemanager-candidates` werden Kandidaturen aus Zuständen mit
 `vm_application_states.use_in_candidates_form = 1` angezeigt. Der Editor
 lädt die sichtbaren Felder aus `vm_candidates_fields`; `field_name` ist der
 Schlüssel im Bewerbungs-JSON. Konfigurieren Sie dort Typ, Sektion, Reihenfolge,
-Pflichtfeld sowie Sicht- und Bearbeitbarkeit. Es werden keine Felddefinitionen vorgegeben.
+Pflichtfeld sowie Sicht- und Bearbeitbarkeit. Die Standardinstallation legt keine
+Felddefinitionen an. Optional ergänzt [dieses SQL-Skript](src/sql/seed_vm_candidates_fields.sql)
+nach der Installation alle elf Eingabefelder des Profilformulars. Bestehende
+Felddefinitionen bleiben unverändert. Das Kandidatenfoto wird unabhängig von der
+Feldkonfiguration angezeigt und kann mit Leserecht als Originaldatei heruntergeladen,
+aber nicht im Backoffice verändert werden.
 
 Weisen Sie `votemanager-candidates.read` für die Ansicht und zusätzlich
 `votemanager-candidates.write` zum Speichern, Finalisieren und Anschreiben zu.
