@@ -1,8 +1,8 @@
 //- Übersicht des persönlichen Bereichs (dev-preview/01-candidate-overview.png).
 include vm-candidates-photo-box
 
-- var wahlgruppenMap = dstable('vm_application_wahlgruppen').get('id')
-- var unterwahlgruppenMap = dstable('vm_application_unterwahlgruppen').get('id')
+- var wahlgruppenMap = dstable('stimmzettel').get('id')
+- var unterwahlgruppenMap = dstable('stimmzettelgruppen').get('id')
 - var funktionenMap = dstable('vm_application_funktionen').get('id')
 - var beschaeftigteMap = dstable('vm_application_beschaeftigte').get('id')
 
@@ -16,6 +16,7 @@ if (!empty(applicationData['unterwahlgruppe']))
     - unterwahlgruppeId = applicationData['unterwahlgruppe']
 if (!empty(profildata['unterwahlgruppe']))
     - unterwahlgruppeId = profildata['unterwahlgruppe']
+// pre=print_r(profildata,true)
 - var unterwahlgruppeName = ''
 if ((unterwahlgruppeId != '') && (!empty(unterwahlgruppenMap[unterwahlgruppeId])))
     - unterwahlgruppeName = unterwahlgruppenMap[unterwahlgruppeId]['name']
@@ -132,9 +133,8 @@ p.card__intro
             p.preview-card__line #{applicationData['firma']}
             if (!empty(profildata['unternehmenstaetigkeit']))
                 p.preview-card__line #{profildata['unternehmenstaetigkeit']}
-            //- 
-                if (!empty(profildata['beschaeftigte']))
-                    p.preview-card__line #{text('vm/candidates/overview/beschaeftigte') + ': ' + beschaeftigteName}
+            if (!empty(profildata['beschaeftigte']))
+                p.preview-card__line #{text('vm/candidates/overview/beschaeftigte') + ': ' + beschaeftigteName}
             if (!empty(profildata['wahlslogan']))
                 p.preview-card__slogan #{profildata['wahlslogan']}
     p.preview-row__label= text('vm/candidates/overview/preview-beiblatt')
