@@ -108,6 +108,22 @@ Feldkonfiguration angezeigt und kann mit Leserecht heruntergeladen werden.
 Ist ein Bildausschnitt gespeichert, zeigt das
 Backoffice diesen Ausschnitt und lädt ihn als PNG herunter. Ohne gespeicherten
 Ausschnitt steht weiterhin das Original zur Verfügung.
+
+Für zusätzliche Listenspalten nach `./tm install-sql-votemanager-candidates --client=<MANDANT>`
+in `vm_candidates_fields` pro bereits konfiguriertem Feld `field_list_visible = 1`
+setzen. Optional schaltet `field_list_filter = 1` den Textfilter im Spaltenmenü
+frei. Beispiel:
+
+```sql
+update vm_candidates_fields
+set field_list_visible = 1, field_list_filter = 1
+where field_backend_visible = 1 and field_name in ('vorname', 'name', 'firma');
+```
+
+Die Optionen sind standardmäßig aus und gelten nur für im Backoffice sichtbare
+Felder. Gefiltert wird über alle freigegebenen Kandidaturen; bei Auswahlfeldern
+gilt die gespeicherte ID. Nach der Konfiguration die Liste neu öffnen.
+
 Mit `votemanager-candidates.read` und dem separaten Recht
 `votemanager-candidates.photo.write` können Mitarbeitende bei angenommenen
 Kandidaturen (`2`) Fotos hochladen, nach Bestätigung ersetzen und den

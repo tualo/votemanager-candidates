@@ -13,3 +13,7 @@ create table if not exists  vm_candidates_fields (
     sort_order int not null default 0,
     foreign key (field_type) references vm_application_fields_types(field_type)
 );
+
+alter table vm_candidates_fields
+    add column if not exists field_list_visible boolean not null default 0,
+    add column if not exists field_list_filter boolean not null default 0;

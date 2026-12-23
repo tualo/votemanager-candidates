@@ -97,9 +97,11 @@ namespace {
     $db->query('create temporary table vm_candidates_fields (
         field_name varchar(255) primary key, field_label varchar(255), field_type varchar(255),
         field_required boolean, field_backend_visible boolean, field_backend_editable boolean,
-        field_section varchar(255), sort_order int
+        field_section varchar(255), sort_order int,
+        field_list_visible boolean not null default 0, field_list_filter boolean not null default 0
     )');
-    $db->query("insert into vm_candidates_fields values
+    $db->query("insert into vm_candidates_fields
+        (field_name, field_label, field_type, field_required, field_backend_visible, field_backend_editable, field_section, sort_order) values
         ('statement', 'Statement', 'langtext', 0, 1, 1, 'Profil', 1),
         ('private', 'Intern', 'text', 0, 0, 0, 'Profil', 2)");
     $db->query('create temporary table vm_candidate_photos (
@@ -136,6 +138,18 @@ namespace {
         && $form()['name'] === 'Beispiel', 'Migration keeps unrelated application keys and imports profile and crop');
 
     Candidates::register();
+    $db->query('create temporary table ds_access (table_name varchar(100), role varchar(100), `read` boolean)');
+    $db->query('create temporary table view_session_groups (`group` varchar(100))');
+    $db->query("update vm_candidates_fields set field_list_visible = 1, field_list_filter = 1 where field_name = 'statement'");
+    $listRoute = Route::$routes['get /votemanager-candidates/records'];
+    expect(array_slice($listRoute, 1) === [true, 'votemanager-candidates.read'], 'Candidate list requires its own read scope');
+    $_GET = ['filter' => '[{"property":"form_statement","operator":"like","value":"Profil"}]'];
+    App::$results = [];
+    $listRoute[0]();
+    expect(App::$results['success'] && App::$results['total'] === 1
+        && array_column(App::$results['metaData']['listColumns'], 'dataIndex') === ['form_statement']
+        && App::$results['data'][0]['formValues']->form_statement === 'Profil alt',
+        'Candidate list filters and displays its own configured fields from the application JSON');
     $get = static function (string $address): array {
         $_GET = ['email' => $address];
         App::$results = [];
