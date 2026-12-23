@@ -143,6 +143,10 @@ namespace {
     $db->query("update vm_candidates_fields set field_list_visible = 1, field_list_filter = 1 where field_name = 'statement'");
     $listRoute = Route::$routes['get /votemanager-candidates/records'];
     expect(array_slice($listRoute, 1) === [true, 'votemanager-candidates.read'], 'Candidate list requires its own read scope');
+    expect(array_slice(Route::$routes['get /votemanager-candidates/export'], 1) === [true, 'votemanager-candidates.read'],
+        'Candidate export requires its own read scope');
+    expect(array_slice(Route::$routes['get /votemanager-candidates/history'], 1) === [true, 'votemanager-candidates.read'],
+        'Candidate history requires its own read scope');
     $_GET = ['filter' => '[{"property":"form_statement","operator":"like","value":"Profil"}]'];
     App::$results = [];
     $listRoute[0]();

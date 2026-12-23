@@ -124,6 +124,16 @@ Die Optionen sind standardmäßig aus und gelten nur für im Backoffice sichtbar
 Felder. Gefiltert wird über alle freigegebenen Kandidaturen; bei Auswahlfeldern
 gilt die gespeicherte ID. Nach der Konfiguration die Liste neu öffnen.
 
+**Excel exportieren** enthält alle aktuell gefilterten Kandidaturen, auch über
+die sichtbare Seite hinaus. Exportiert werden die Stammdaten ohne die JSON-Spalte
+`form` sowie alle im Backoffice sichtbaren Felder aus `vm_candidates_fields`
+mit ihren Labels als Überschriften.
+
+Das Uhrsymbol in der Spalte **Verlauf** zeigt bei aktuell freigegebenen
+Kandidaturen den ersten gespeicherten Stand und die nachfolgenden Änderungen
+chronologisch. Neben den Tabellenspalten (ohne `form`) werden alte und neue
+Werte der im Backoffice sichtbaren Felder aus `vm_candidates_fields` angezeigt.
+
 Mit `votemanager-candidates.read` und dem separaten Recht
 `votemanager-candidates.photo.write` können Mitarbeitende bei angenommenen
 Kandidaturen (`2`) Fotos hochladen, nach Bestätigung ersetzen und den
