@@ -5,13 +5,16 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     editorTitle: 'Kandidatur',
 
     showEditor: function (email, data) {
-        const photo = {
+        this.callParent([email, { ...data, fields: [this.photoField(email, data), ...data.fields] }]);
+    },
+
+    photoField: function (email, data) {
+        return {
             field_type: 'candidate-photo',
             value: data.hasPhoto ? this.routePath + 'photo?' + new URLSearchParams({ email: email }) : null,
             crop: data.photoCrop,
             tools: this.photoEditTools(email, data)
         };
-        this.callParent([email, { ...data, fields: [photo, ...data.fields] }]);
     },
 
     fieldConfig: function (field, editable) {
@@ -73,6 +76,7 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     photoFieldset: function (tools, preview) {
         return {
             xtype: 'fieldset',
+            itemId: 'candidatePhotoFieldset',
             title: 'Kandidatenfoto',
             items: [
                 ...(tools.length ? [{
@@ -202,14 +206,6 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
         return buttons;
     },
 
-    canOpenPhotoDialog: function () {
-        if (this.editorWindow.down('form').getForm().isDirty()) {
-            this.showError(new Error('Bitte speichern Sie zuerst Ihre Änderungen am Kandidatenprofil.'));
-            return false;
-        }
-        return true;
-    },
-
     savePhoto: async function (dialog, email, data, values) {
         const editor = this.editorWindow;
         const payload = new FormData();
@@ -217,9 +213,17 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
         dialog.setLoading('Fotoänderung wird gespeichert …');
         try {
             await this.request('photo', { method: 'POST', body: payload });
-            if (!editor.destroyed) {
-                editor.close();
-                await this.openEditor(email);
+            if (!dialog.destroyed) {
+                dialog.close();
+            }
+            if (!editor.destroyed && !editor.destroying) {
+                try {
+                    await this.refreshPhoto(editor, email);
+                } catch (error) {
+                    if (!editor.destroyed && !editor.destroying) {
+                        this.showError(new Error('Die Fotoänderung wurde gespeichert, aber die Anzeige konnte nicht aktualisiert werden: ' + error.message));
+                    }
+                }
             }
         } catch (error) {
             if (!dialog.destroyed) {
@@ -232,10 +236,26 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
         }
     },
 
-    openPhotoUpload: function (email, data) {
-        if (!this.canOpenPhotoDialog()) {
-            return;
+    refreshPhoto: async function (editor, email) {
+        const form = editor.down('form');
+        const previous = form.down('#candidatePhotoFieldset');
+        previous.setLoading('Kandidatenfoto wird aktualisiert …');
+        try {
+            const data = await this.request('record?' + new URLSearchParams({ email }));
+            if (!editor.destroyed && !editor.destroying) {
+                const index = form.items.indexOf(previous);
+                const next = this.fieldConfig(this.photoField(email, data), false);
+                form.remove(previous, true);
+                form.insert(index, next);
+            }
+        } finally {
+            if (!previous.destroyed && !previous.destroying) {
+                previous.setLoading(false);
+            }
         }
+    },
+
+    openPhotoUpload: function (email, data) {
         const fileInput = Ext.create('Ext.form.field.File', {
             fieldLabel: 'Bilddatei',
             labelAlign: 'top',
@@ -287,9 +307,6 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     },
 
     openPhotoCrop: async function (email, data) {
-        if (!this.canOpenPhotoDialog()) {
-            return;
-        }
         const editor = this.editorWindow;
         const url = this.routePath + 'photo?' + new URLSearchParams({ email });
         const image = new Image();
