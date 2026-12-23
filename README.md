@@ -131,7 +131,8 @@ Nach der Konfiguration die Liste neu öffnen.
 **Excel exportieren** enthält alle aktuell gefilterten Kandidaturen, auch über
 die sichtbare Seite hinaus. Exportiert werden die Stammdaten ohne die JSON-Spalte
 `form` sowie alle im Backoffice sichtbaren Felder aus `vm_candidates_fields`
-mit ihren Labels als Überschriften.
+mit ihren Labels als Überschriften. Für DS-Comboboxen stehen lesbare
+Optionsbezeichnungen anstelle der IDs in der Datei.
 
 Das Uhrsymbol in der Spalte **Verlauf** zeigt bei aktuell freigegebenen
 Kandidaturen den ersten gespeicherten Stand und die nachfolgenden Änderungen
