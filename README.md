@@ -112,7 +112,8 @@ Mit `votemanager-candidates.read` und dem separaten Recht
 `votemanager-candidates.photo.write` können Mitarbeitende bei angenommenen
 Kandidaturen (`2`) Fotos hochladen, nach Bestätigung ersetzen und den
 3:4-Bildausschnitt mit Vorschau einstellen. Ersetzen setzt den bisherigen
-Ausschnitt zurück. Erlaubt sind JPEG, PNG und WebP bis 5 MiB und 40 Megapixel;
+Ausschnitt zurück. Die Fotoaktionen stehen als Symbole rechts im Foto-Feldsatz.
+Erlaubt sind JPEG, PNG und WebP bis 5 MiB und 40 Megapixel;
 PHP-Uploadgrenzen können den Upload zusätzlich beschränken.
 Nach dem Update beider Pakete den Scope mit `./tm scopes --client=<MANDANT>`
 registrieren und nur den vorgesehenen Rollen zuweisen.

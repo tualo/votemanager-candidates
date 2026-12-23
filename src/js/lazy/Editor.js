@@ -8,7 +8,8 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
         const photo = {
             field_type: 'candidate-photo',
             value: data.hasPhoto ? this.routePath + 'photo?' + new URLSearchParams({ email: email }) : null,
-            crop: data.photoCrop
+            crop: data.photoCrop,
+            tools: this.photoEditTools(email, data)
         };
         this.callParent([email, { ...data, fields: [photo, ...data.fields] }]);
     },
@@ -18,70 +19,108 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
             return this.callParent(arguments);
         }
         const photoUrl = field.value;
+        const tools = [...field.tools];
         if (photoUrl && field.crop) {
-            return this.croppedPhotoConfig(photoUrl, field.crop);
+            return this.croppedPhotoConfig(photoUrl, field.crop, tools);
         }
+        if (photoUrl) {
+            tools.push(this.photoTool('download', 'Foto herunterladen', () => {
+                const link = document.createElement('a');
+                link.href = photoUrl + '&download=1';
+                link.download = '';
+                link.click();
+            }));
+        }
+        return this.photoFieldset(tools, photoUrl ? {
+            xtype: 'component',
+            autoEl: {
+                tag: 'img',
+                src: photoUrl,
+                alt: 'Kandidatenfoto (Vorschau)',
+                style: { display: 'block', maxWidth: '100%', maxHeight: '220px' }
+            }
+        } : {
+            xtype: 'component',
+            html: 'Kein Kandidatenfoto vorhanden.'
+        });
+    },
+
+    photoTool: function (glyph, tooltip, handler) {
         return {
-            xtype: 'fieldset',
-            title: 'Kandidatenfoto',
-            items: photoUrl ? [{
-                xtype: 'component',
-                autoEl: {
-                    tag: 'img',
-                    src: photoUrl,
-                    alt: 'Kandidatenfoto (Vorschau)',
-                    style: { display: 'block', maxWidth: '100%', maxHeight: '220px' }
-                }
-            }, {
-                xtype: 'button',
-                text: 'Foto herunterladen',
-                href: photoUrl + '&download=1',
-                hrefTarget: '_blank'
-            }] : [{
-                xtype: 'component',
-                html: 'Kein Kandidatenfoto vorhanden.'
-            }]
+            xtype: 'glyphtool',
+            glyph,
+            tooltip,
+            handler,
+            darkColor: true,
+            newLineText: false,
+            autoEl: { tag: 'button', type: 'button' },
+            style: { background: 'transparent', border: 0, padding: '4px' }
         };
     },
 
-    croppedPhotoConfig: function (photoUrl, crop) {
-        const view = this;
-        let canvas;
-        let objectUrl;
+    photoEditTools: function (email, data) {
+        if (!data.photoVersion) {
+            return [];
+        }
+        const tools = [this.photoTool('upload', data.hasPhoto ? 'Foto ersetzen' : 'Foto hochladen',
+            () => this.openPhotoUpload(email, data))];
+        if (data.hasPhoto) {
+            tools.push(this.photoTool('crop', 'Bildausschnitt bearbeiten', () => this.openPhotoCrop(email, data)));
+        }
+        return tools;
+    },
+
+    photoFieldset: function (tools, preview) {
         return {
             xtype: 'fieldset',
             title: 'Kandidatenfoto',
-            items: [{
+            items: [
+                ...(tools.length ? [{
+                    xtype: 'container',
+                    layout: { type: 'hbox', pack: 'end' },
+                    items: tools
+                }] : []),
+                preview
+            ]
+        };
+    },
+
+    croppedPhotoConfig: function (photoUrl, crop, tools) {
+        const view = this;
+        let canvas;
+        let objectUrl;
+        const download = this.photoTool('download', 'Foto herunterladen', (event, target, owner, tool) => {
+            if (!canvas) {
+                return;
+            }
+            tool.setDisabled(true);
+            canvas.toBlob(blob => {
+                if (tool.destroyed || tool.destroying) {
+                    return;
+                }
+                tool.setDisabled(false);
+                if (!blob) {
+                    view.showError(new Error('Der Bildausschnitt kann nicht als PNG gespeichert werden.'));
+                    return;
+                }
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                }
+                objectUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = 'Kandidatenfoto-Ausschnitt.png';
+                link.click();
+            }, 'image/png');
+        });
+        download.itemId = 'cropDownload';
+        download.disabled = true;
+        return {
+            ...this.photoFieldset([...tools, download], {
                 xtype: 'component',
                 itemId: 'cropPreview',
                 html: 'Bildausschnitt wird geladen …'
-            }, {
-                xtype: 'button',
-                itemId: 'cropDownload',
-                text: 'Foto herunterladen',
-                disabled: true,
-                handler: function (button) {
-                    button.disable();
-                    canvas.toBlob(blob => {
-                        if (button.destroyed || button.destroying) {
-                            return;
-                        }
-                        button.enable();
-                        if (!blob) {
-                            view.showError(new Error('Der Bildausschnitt kann nicht als PNG gespeichert werden.'));
-                            return;
-                        }
-                        if (objectUrl) {
-                            URL.revokeObjectURL(objectUrl);
-                        }
-                        objectUrl = URL.createObjectURL(blob);
-                        const link = document.createElement('a');
-                        link.href = objectUrl;
-                        link.download = 'Kandidatenfoto-Ausschnitt.png';
-                        link.click();
-                    }, 'image/png');
-                }
-            }],
+            }),
             listeners: {
                 afterrender: async function (fieldset) {
                     const preview = fieldset.down('#cropPreview');
@@ -100,7 +139,7 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
                         });
                         preview.getEl().dom.replaceChildren(canvas);
                         fieldset.updateLayout();
-                        fieldset.down('#cropDownload').enable();
+                        fieldset.down('#cropDownload').setDisabled(false);
                     } catch (error) {
                         if (!fieldset.destroyed) {
                             preview.update('Der Bildausschnitt konnte nicht geladen werden.');
@@ -146,18 +185,6 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     actionButtons: function (data, email, submit) {
         const encode = Ext.String.htmlEncode;
         const buttons = [];
-        if (data.photoVersion) {
-            buttons.push({
-                text: data.hasPhoto ? 'Foto ersetzen' : 'Foto hochladen',
-                handler: () => this.openPhotoUpload(email, data)
-            });
-            if (data.hasPhoto) {
-                buttons.push({
-                    text: 'Bildausschnitt bearbeiten',
-                    handler: () => this.openPhotoCrop(email, data)
-                });
-            }
-        }
         const finalize = data.finalizeDialog;
         const message = data.messageDialog;
         if (finalize) {
