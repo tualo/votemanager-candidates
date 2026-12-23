@@ -11,10 +11,18 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     photoField: function (email, data) {
         return {
             field_type: 'candidate-photo',
-            value: data.hasPhoto ? this.routePath + 'photo?' + new URLSearchParams({ email: email }) : null,
+            value: data.hasPhoto ? this.photoUrl(email, data) : null,
             crop: data.photoCrop,
             tools: this.photoEditTools(email, data)
         };
+    },
+
+    photoUrl: function (email, data) {
+        const params = new URLSearchParams({ email });
+        if (data.photoVersion) {
+            params.set('v', data.photoVersion);
+        }
+        return this.routePath + 'photo?' + params;
     },
 
     fieldConfig: function (field, editable) {
@@ -241,7 +249,7 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
         const previous = form.down('#candidatePhotoFieldset');
         previous.setLoading('Kandidatenfoto wird aktualisiert …');
         try {
-            const data = await this.request('record?' + new URLSearchParams({ email }));
+            const data = await this.request('record?' + new URLSearchParams({ email }), { cache: 'no-store' });
             if (!editor.destroyed && !editor.destroying) {
                 const index = form.items.indexOf(previous);
                 const next = this.fieldConfig(this.photoField(email, data), false);
@@ -308,9 +316,8 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
 
     openPhotoCrop: async function (email, data) {
         const editor = this.editorWindow;
-        const url = this.routePath + 'photo?' + new URLSearchParams({ email });
         const image = new Image();
-        image.src = url;
+        image.src = this.photoUrl(email, data);
         editor.setLoading('Kandidatenfoto wird geladen …');
         try {
             await image.decode();

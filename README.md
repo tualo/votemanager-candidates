@@ -113,8 +113,9 @@ Mit `votemanager-candidates.read` und dem separaten Recht
 Kandidaturen (`2`) Fotos hochladen, nach Bestätigung ersetzen und den
 3:4-Bildausschnitt mit Vorschau einstellen. Ersetzen setzt den bisherigen
 Ausschnitt zurück. Die Fotoaktionen stehen als Symbole rechts im Foto-Feldsatz.
-Fotoänderungen werden separat gespeichert. Offene Änderungen an anderen
-Profilfeldern bleiben im Formular erhalten und müssen separat gespeichert werden.
+Fotoänderungen werden separat gespeichert. Nach dem Hochladen oder Ersetzen
+wird die Vorschau direkt aktualisiert. Offene Änderungen an anderen Profilfeldern
+bleiben im Formular erhalten und müssen separat gespeichert werden.
 Erlaubt sind JPEG, PNG und WebP bis 5 MiB und 40 Megapixel;
 PHP-Uploadgrenzen können den Upload zusätzlich beschränken.
 Nach dem Update beider Pakete den Scope mit `./tm scopes --client=<MANDANT>`
