@@ -121,8 +121,12 @@ where field_backend_visible = 1 and field_name in ('vorname', 'name', 'firma');
 ```
 
 Die Optionen sind standardmäßig aus und gelten nur für im Backoffice sichtbare
-Felder. Gefiltert wird über alle freigegebenen Kandidaturen; bei Auswahlfeldern
-gilt die gespeicherte ID. Nach der Konfiguration die Liste neu öffnen.
+Felder. Gefiltert wird über alle freigegebenen Kandidaturen. Bei DS-Comboboxen
+bietet das Spaltenmenü eine durchsuchbare Mehrfachauswahl; Liste und Excel-Export
+filtern nach den exakt gewählten IDs. Die Tabellenspalte zeigt mit dem generischen
+DS-Renderer die Bezeichnung, sonst die ID. Zum Laden von Bezeichnungen und
+Optionen benötigt die Rolle Leserechte auf dem jeweiligen DS-Auswahldatensatz.
+Nach der Konfiguration die Liste neu öffnen.
 
 **Excel exportieren** enthält alle aktuell gefilterten Kandidaturen, auch über
 die sichtbare Seite hinaus. Exportiert werden die Stammdaten ohne die JSON-Spalte
@@ -133,6 +137,12 @@ Das Uhrsymbol in der Spalte **Verlauf** zeigt bei aktuell freigegebenen
 Kandidaturen den ersten gespeicherten Stand und die nachfolgenden Änderungen
 chronologisch. Neben den Tabellenspalten (ohne `form`) werden alte und neue
 Werte der im Backoffice sichtbaren Felder aus `vm_candidates_fields` angezeigt.
+
+Die Spalten **PDF aktuell** und **PDF Einreichung** laden den aktuellen bzw.
+den bei der letzten Einreichung gespeicherten Stand herunter. Beide verwenden
+die sichtbaren Definitionen aus `vm_candidates_fields` (Label, Sektion,
+Reihenfolge). Die gemeinsame Vorlage `vm-application-record-pdf` wird beim
+Pug-Import des Bewerbungspakets in `ds_pug_templates` eingespielt.
 
 Mit `votemanager-candidates.read` und dem separaten Recht
 `votemanager-candidates.photo.write` können Mitarbeitende bei angenommenen

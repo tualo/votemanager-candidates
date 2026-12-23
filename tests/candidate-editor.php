@@ -147,6 +147,8 @@ namespace {
         'Candidate export requires its own read scope');
     expect(array_slice(Route::$routes['get /votemanager-candidates/history'], 1) === [true, 'votemanager-candidates.read'],
         'Candidate history requires its own read scope');
+    expect(array_slice(Route::$routes['get /votemanager-candidates/pdf$'], 1) === [true, 'votemanager-candidates.read'],
+        'Candidate PDFs require their own read scope');
     $_GET = ['filter' => '[{"property":"form_statement","operator":"like","value":"Profil"}]'];
     App::$results = [];
     $listRoute[0]();
