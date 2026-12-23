@@ -12,3 +12,5 @@ require_once "Scopes/CandidatePhotoWriteScope.php";
 require_once "Pug/Profile.php";
 require_once "Routes/Candidates.php";
 require_once "Routes/Js.php";
+require_once "Routes/JsLoader.php";
+require_once "Middlewares/Middleware.php";

@@ -111,7 +111,8 @@ Ausschnitt steht weiterhin das Original zur Verfügung.
 Mit `votemanager-candidates.read` und dem separaten Recht
 `votemanager-candidates.photo.write` können Mitarbeitende bei angenommenen
 Kandidaturen (`2`) Fotos hochladen, nach Bestätigung ersetzen und den
-3:4-Bildausschnitt mit Vorschau einstellen. Ersetzen setzt den bisherigen
+3:4-Bildausschnitt wie im Portal direkt auf dem Foto einstellen: den Rahmen
+verschieben oder an seinen Ecken ziehen. Ersetzen setzt den bisherigen
 Ausschnitt zurück. Die Fotoaktionen stehen als Symbole rechts im Foto-Feldsatz.
 Fotoänderungen werden separat gespeichert. Nach dem Hochladen oder Ersetzen
 wird die Vorschau direkt aktualisiert. Offene Änderungen an anderen Profilfeldern

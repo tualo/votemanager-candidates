@@ -99,10 +99,17 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
 
     croppedPhotoConfig: function (photoUrl, crop, tools) {
         const view = this;
-        let canvas;
+        let image;
         let objectUrl;
         const download = this.photoTool('download', 'Foto herunterladen', (event, target, owner, tool) => {
-            if (!canvas) {
+            if (!image) {
+                return;
+            }
+            let canvas;
+            try {
+                canvas = view.cropPhoto(image, crop);
+            } catch (error) {
+                view.showError(error);
                 return;
             }
             tool.setDisabled(true);
@@ -137,19 +144,25 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
                 afterrender: async function (fieldset) {
                     const preview = fieldset.down('#cropPreview');
                     try {
-                        canvas = await view.cropPhoto(photoUrl, crop);
+                        const photo = new Image();
+                        photo.alt = 'Gewählter Ausschnitt des Kandidatenfotos';
+                        photo.src = photoUrl;
+                        await photo.decode();
                         if (fieldset.destroyed || fieldset.destroying) {
                             return;
                         }
-                        canvas.setAttribute('role', 'img');
-                        canvas.setAttribute('aria-label', 'Gewählter Ausschnitt des Kandidatenfotos');
-                        Object.assign(canvas.style, {
-                            display: 'block',
-                            width: Math.min(canvas.width, canvas.width * 220 / canvas.height) + 'px',
-                            maxWidth: '100%',
-                            height: 'auto'
+                        const box = document.createElement('div');
+                        const ratio = photo.naturalWidth / photo.naturalHeight;
+                        Object.assign(box.style, {
+                            position: 'relative',
+                            overflow: 'hidden',
+                            width: Math.min(photo.naturalWidth * crop.w, 220 * crop.w * ratio / crop.h) + 'px',
+                            maxWidth: '100%'
                         });
-                        preview.getEl().dom.replaceChildren(canvas);
+                        window.VoteManagerPhotoBox.apply(box, photo, { ...crop, ratio });
+                        box.appendChild(photo);
+                        preview.getEl().dom.replaceChildren(box);
+                        image = photo;
                         fieldset.updateLayout();
                         fieldset.down('#cropDownload').setDisabled(false);
                     } catch (error) {
@@ -168,11 +181,7 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
         };
     },
 
-    cropPhoto: async function (photoUrl, crop) {
-        const image = new Image();
-        image.src = photoUrl;
-        await image.decode();
-
+    cropPhoto: function (image, crop) {
         const width = image.naturalWidth;
         const height = image.naturalHeight;
         const x = Math.round(crop.x * width);
@@ -315,8 +324,14 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     },
 
     openPhotoCrop: async function (email, data) {
+        if (!window.VoteManagerPhotoCrop) {
+            this.showError(new Error('Der Bildausschnitt-Editor konnte nicht geladen werden.'));
+            return;
+        }
         const editor = this.editorWindow;
         const image = new Image();
+        image.alt = 'Kandidatenfoto';
+        image.draggable = false;
         image.src = this.photoUrl(email, data);
         editor.setLoading('Kandidatenfoto wird geladen …');
         try {
@@ -335,77 +350,63 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
             return;
         }
 
-        const ratio = image.naturalWidth / image.naturalHeight;
-        const widthFactor = (3 / 4) / ratio;
-        const maxHeight = Math.min(1, 1 / widthFactor);
-        const initial = data.photoCrop ?? { x: (1 - maxHeight * widthFactor) / 2, y: (1 - maxHeight) / 2, h: maxHeight };
-        const canvas = document.createElement('canvas');
-        canvas.width = 180;
-        canvas.height = 240;
-        canvas.setAttribute('role', 'img');
-        canvas.setAttribute('aria-label', 'Vorschau des gewählten Bildausschnitts');
-        const paint = canvas.getContext('2d');
-        if (!paint) {
-            this.showError(new Error('Die Bildvorschau ist in diesem Browser nicht verfügbar.'));
-            return;
-        }
-        const readCrop = () => {
-            const values = fields.map(field => field.isValid() ? field.getValue() : null);
-            if (values.some(value => value === null)) {
-                return null;
-            }
-            const h = Math.min(values[2] / 100, maxHeight);
-            const w = Math.min(1, h * widthFactor);
-            return { x: values[0] / 100 * (1 - w), y: values[1] / 100 * (1 - h), w, h };
-        };
-        const draw = () => {
-            const crop = readCrop();
-            if (crop) {
-                paint.clearRect(0, 0, canvas.width, canvas.height);
-                paint.drawImage(image, crop.x * image.naturalWidth, crop.y * image.naturalHeight,
-                    crop.w * image.naturalWidth, crop.h * image.naturalHeight, 0, 0, canvas.width, canvas.height);
-            }
-        };
-        const initialHeight = Math.min(initial.h, maxHeight);
-        const toPercent = (position, remaining) => remaining > 0 ? Math.min(100, Math.max(0, position / remaining * 100)) : 0;
-        const fields = [
-            ['Horizontal (%)', toPercent(initial.x, 1 - initialHeight * widthFactor), 0],
-            ['Vertikal (%)', toPercent(initial.y, 1 - initialHeight), 0],
-            ['Ausschnitthöhe (%)', initialHeight * 100, Math.min(1, maxHeight * 100)]
-        ].map(([label, value, min]) => Ext.create('Ext.form.field.Number', {
-            fieldLabel: label,
-            labelAlign: 'top',
-            minValue: min,
-            maxValue: 100,
-            decimalPrecision: 5,
-            allowBlank: false,
-            value: Number(value.toFixed(5))
-        }));
-        fields.forEach(field => field.on('change', draw));
+        let crop;
+        let unmount;
         const dialog = Ext.create('Ext.window.Window', {
             title: 'Bildausschnitt bearbeiten',
             modal: true,
-            width: 440,
+            width: 520,
+            maxWidth: Ext.Element.getViewportWidth(),
             scrollable: true,
             bodyPadding: 12,
             layout: 'anchor',
             defaults: { anchor: '100%' },
             items: [{
                 xtype: 'component',
-                listeners: { afterrender: component => { component.getEl().dom.appendChild(canvas); draw(); } }
-            }, ...fields],
+                html: 'Rahmen verschieben oder an den Ecken ziehen. Mit den Pfeiltasten verschieben, mit Umschalt + Pfeil hoch/runter verkleinern oder vergrößern.'
+            }, {
+                xtype: 'component',
+                autoEl: {
+                    tag: 'div',
+                    children: [{
+                        tag: 'div',
+                        cls: 'vm-candidate-crop',
+                        children: [{
+                            tag: 'div',
+                            cls: 'vm-candidate-crop__rect',
+                            tabindex: 0,
+                            role: 'group',
+                            'aria-label': 'Auswahlrahmen für den Bildausschnitt',
+                            children: ['nw', 'ne', 'sw', 'se'].map(handle => ({
+                                tag: 'span', cls: 'vm-candidate-crop__handle', 'data-handle': handle
+                            }))
+                        }]
+                    }]
+                },
+                listeners: {
+                    afterrender: component => {
+                        const box = component.getEl().dom.firstElementChild;
+                        const rect = box.firstElementChild;
+                        box.style.width = Math.min(image.naturalWidth, 480, 420 * image.naturalWidth / image.naturalHeight) + 'px';
+                        box.prepend(image);
+                        unmount = window.VoteManagerPhotoCrop.mount(box, image, rect, data.photoCrop, selection => { crop = selection; });
+                    },
+                    destroy: () => { if (unmount) unmount(); }
+                }
+            }],
             buttons: [{
                 text: 'Abbrechen',
                 handler: () => dialog.close()
             }, {
                 text: 'Bildausschnitt speichern',
                 handler: () => {
-                    const crop = readCrop();
                     if (crop) {
                         this.savePhoto(dialog, email, data, {
                             action: 'crop', foto_x: crop.x, foto_y: crop.y,
-                            foto_w: crop.w, foto_h: crop.h, foto_ratio: ratio
+                            foto_w: crop.w, foto_h: crop.h, foto_ratio: crop.ratio
                         });
+                    } else {
+                        this.showError(new Error('Der Bildausschnitt ist noch nicht verfügbar.'));
                     }
                 }
             }]

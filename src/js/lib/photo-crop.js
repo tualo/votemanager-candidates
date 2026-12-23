@@ -24,18 +24,7 @@
         });
     }
 
-    function initCrop() {
-        var box = document.getElementById('photoCrop');
-        var img = document.getElementById('cropImage');
-        var rect = document.getElementById('cropRect');
-        if (!box || !img || !rect) return;
-
-        var fx = document.getElementById('foto_x');
-        var fy = document.getElementById('foto_y');
-        var fw = document.getElementById('foto_w');
-        var fh = document.getElementById('foto_h');
-        var fr = document.getElementById('foto_ratio');
-
+    function mount(box, img, rect, initial, onChange) {
         var MIN = 0.1; // Mindestgröße des Ausschnitts (Anteil)
         var CROP_ASPECT_RATIO = 3 / 4;
         var crop = { x: 0, y: 0, w: 1, h: 1 };
@@ -43,8 +32,9 @@
         function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
         function readInitial() {
-            var x = parseFloat(fx.value), y = parseFloat(fy.value);
-            var w = parseFloat(fw.value), h = parseFloat(fh.value);
+            if (!initial) return false;
+            var x = parseFloat(initial.x), y = parseFloat(initial.y);
+            var w = parseFloat(initial.w), h = parseFloat(initial.h);
             if (isFinite(w) && isFinite(h) && w > 0 && h > 0) {
                 crop = { x: clamp(x || 0, 0, 1), y: clamp(y || 0, 0, 1), w: clamp(w, 0, 1), h: clamp(h, 0, 1) };
                 return true;
@@ -76,13 +66,11 @@
             rect.style.top = (crop.y * 100) + '%';
             rect.style.width = (crop.w * 100) + '%';
             rect.style.height = (crop.h * 100) + '%';
-            fx.value = crop.x.toFixed(5);
-            fy.value = crop.y.toFixed(5);
-            fw.value = crop.w.toFixed(5);
-            fh.value = crop.h.toFixed(5);
-            if (img.naturalWidth && img.naturalHeight) {
-                fr.value = (img.naturalWidth / img.naturalHeight).toFixed(5);
-            }
+            onChange({
+                x: crop.x.toFixed(5), y: crop.y.toFixed(5),
+                w: crop.w.toFixed(5), h: crop.h.toFixed(5),
+                ratio: (img.naturalWidth / img.naturalHeight).toFixed(5)
+            });
         }
 
         function frac(e) {
@@ -95,13 +83,16 @@
 
         var drag = null; // { mode: 'move'|'nw'|'ne'|'sw'|'se', start: {x,y}, orig: crop }
 
-        function onDown(e, mode) {
+        function onDown(e) {
+            if (drag || e.button !== 0 || !img.naturalWidth) return;
             e.preventDefault();
-            drag = { mode: mode, start: frac(e), orig: { x: crop.x, y: crop.y, w: crop.w, h: crop.h } };
+            rect.focus();
+            rect.setPointerCapture(e.pointerId);
+            drag = { id: e.pointerId, mode: e.target.getAttribute('data-handle') || 'move', start: frac(e), orig: { x: crop.x, y: crop.y, w: crop.w, h: crop.h } };
         }
 
         function onMove(e) {
-            if (!drag) return;
+            if (!drag || drag.id !== e.pointerId) return;
             var p = frac(e);
             var dx = p.x - drag.start.x;
             var dy = p.y - drag.start.y;
@@ -142,26 +133,71 @@
             sync();
         }
 
-        function onUp() { drag = null; }
+        function onUp(e) {
+            if (drag && drag.id === e.pointerId) drag = null;
+        }
 
-        rect.addEventListener('pointerdown', function (e) {
-            if (e.target && e.target.getAttribute('data-handle')) {
-                onDown(e, e.target.getAttribute('data-handle'));
+        function onKey(e) {
+            if (!img.naturalWidth) return;
+            var step = 0.01;
+            if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                var aspect = CROP_ASPECT_RATIO * img.naturalHeight / img.naturalWidth;
+                var maxHeight = Math.min(1, 1 / aspect);
+                var height = clamp(crop.h + (e.key === 'ArrowUp' ? -step : step), Math.min(MIN, maxHeight), maxHeight);
+                var width = aspect * height;
+                crop.x = clamp(crop.x + (crop.w - width) / 2, 0, 1 - width);
+                crop.y = clamp(crop.y + (crop.h - height) / 2, 0, 1 - height);
+                crop.w = width;
+                crop.h = height;
             } else {
-                onDown(e, 'move');
+                switch (e.key) {
+                    case 'ArrowLeft': crop.x = clamp(crop.x - step, 0, 1 - crop.w); break;
+                    case 'ArrowRight': crop.x = clamp(crop.x + step, 0, 1 - crop.w); break;
+                    case 'ArrowUp': crop.y = clamp(crop.y - step, 0, 1 - crop.h); break;
+                    case 'ArrowDown': crop.y = clamp(crop.y + step, 0, 1 - crop.h); break;
+                    default: return;
+                }
             }
-        });
-        document.addEventListener('pointermove', onMove);
-        document.addEventListener('pointerup', onUp);
+            e.preventDefault();
+            sync();
+        }
 
         function initializeCrop() {
             fitAspectRatio(readInitial());
             sync();
         }
 
-        if (img.complete) initializeCrop();
-        else img.addEventListener('load', initializeCrop);
+        rect.addEventListener('pointerdown', onDown);
+        rect.addEventListener('pointermove', onMove);
+        rect.addEventListener('lostpointercapture', onUp);
+        rect.addEventListener('keydown', onKey);
+        if (img.complete && img.naturalWidth) initializeCrop();
+        else img.addEventListener('load', initializeCrop, { once: true });
+
+        return function () {
+            img.removeEventListener('load', initializeCrop);
+            rect.removeEventListener('pointerdown', onDown);
+            rect.removeEventListener('pointermove', onMove);
+            rect.removeEventListener('lostpointercapture', onUp);
+            rect.removeEventListener('keydown', onKey);
+        };
     }
+
+    function initCrop() {
+        var box = document.getElementById('photoCrop');
+        var img = document.getElementById('cropImage');
+        var rect = document.getElementById('cropRect');
+        if (!box || !img || !rect) return;
+        var fields = {};
+        ['x', 'y', 'w', 'h', 'ratio'].forEach(function (key) {
+            fields[key] = document.getElementById('foto_' + key);
+        });
+        mount(box, img, rect, { x: fields.x.value, y: fields.y.value, w: fields.w.value, h: fields.h.value }, function (crop) {
+            Object.keys(crop).forEach(function (key) { fields[key].value = crop[key]; });
+        });
+    }
+
+    window.VoteManagerPhotoCrop = { mount: mount };
 
     function init() {
         initUpload();

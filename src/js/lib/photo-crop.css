@@ -1,0 +1,42 @@
+.vm-candidate-crop {
+    position: relative;
+    overflow: hidden;
+    max-width: 100%;
+    margin: 8px auto 0;
+    touch-action: none;
+    user-select: none;
+}
+
+.vm-candidate-crop img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.vm-candidate-crop__rect {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px dashed #215981;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+    cursor: move;
+}
+
+.vm-candidate-crop__rect:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}
+
+.vm-candidate-crop__handle {
+    position: absolute;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 2px solid #215981;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.vm-candidate-crop__handle[data-handle='nw'] { left: 0; top: 0; cursor: nwse-resize; }
+.vm-candidate-crop__handle[data-handle='ne'] { right: 0; top: 0; cursor: nesw-resize; }
+.vm-candidate-crop__handle[data-handle='sw'] { left: 0; bottom: 0; cursor: nesw-resize; }
+.vm-candidate-crop__handle[data-handle='se'] { right: 0; bottom: 0; cursor: nwse-resize; }
