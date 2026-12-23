@@ -69,6 +69,7 @@ namespace {
     require __DIR__ . '/../../votemanager-application/src/Routes/Applications.php';
     require __DIR__ . '/../src/Scopes/CandidateReadScope.php';
     require __DIR__ . '/../src/Scopes/CandidateWriteScope.php';
+    require __DIR__ . '/../src/Scopes/CandidatePhotoWriteScope.php';
     require __DIR__ . '/../src/Profile.php';
     require __DIR__ . '/../src/Routes/Candidates.php';
 
@@ -104,7 +105,10 @@ namespace {
     $db->query('create temporary table vm_candidate_photos (
         email varchar(255) primary key, file_id varchar(36), created_at timestamp default current_timestamp()
     )');
-    $db->query('create temporary table ds_files (file_id varchar(36) primary key, table_name varchar(255), name varchar(255))');
+    $db->query('create temporary table ds_files (
+        file_id varchar(36) primary key, table_name varchar(255), name varchar(255),
+        path varchar(255), size int, mtime datetime, ctime datetime, type varchar(255), hash varchar(36), login varchar(255)
+    )');
     $db->query('create temporary table ds_files_data (file_id varchar(36) primary key, data text)');
     $db->query('create temporary table ds_files_data_chunks (file_id varchar(36), page int, data text)');
     $ddl = file_get_contents(__DIR__ . '/../src/sql/install/ddl.sql');
@@ -148,7 +152,7 @@ namespace {
     expect($data['hasPhoto'] === false, 'Editor reports a missing photo separately from the editable fields');
     $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
     $db->execute_query('insert into vm_candidate_photos (email, file_id) values (?, ?), (?, ?)', [$email, 'photo', 'unreleased@example.invalid', 'photo']);
-    $db->query("insert into ds_files values ('photo', 'vm_candidate_photos', 'Kandidatenfoto.png')");
+    $db->query("insert into ds_files (file_id, table_name, name) values ('photo', 'vm_candidate_photos', 'Kandidatenfoto.png')");
     $db->query("insert into ds_files_data values ('photo', 'chunks')");
     $db->execute_query('insert into ds_files_data_chunks values (?, 1, ?), (?, 0, ?)',
         ['photo', substr($png, 40), 'photo', 'data:image/png;base64,' . substr($png, 0, 40)]);
@@ -181,6 +185,32 @@ namespace {
     expect($photo(['email' => $email]) === 403 && App::$body === '', 'Photo cannot be accessed without the read scope');
     Route::$scopes = ['votemanager-candidates.read', 'votemanager-candidates.write'];
     $call = static fn(string $method, mixed ...$args) => (new ReflectionMethod(Candidates::class, $method))->invoke(null, ...$args);
+    $writePhotoRoute = Route::$routes['post /votemanager-candidates/photo'];
+    expect(array_slice($writePhotoRoute, 1) === [true, 'votemanager-candidates.photo.write'], 'Photo writes have a separate scope');
+    expect(!isset($get($email)['photoVersion']), 'Candidate write scope alone does not grant photo editing');
+    $_POST = ['action' => 'crop'];
+    $writePhotoRoute[0]();
+    expect(http_response_code() === 403, 'The photo handler rejects users without the photo scope');
+    Route::$scopes = ['votemanager-candidates.read', 'votemanager-candidates.photo.write'];
+    $photoInput = ['email' => $email, 'version' => $get($email)['photoVersion']];
+    $pngFile = ['name' => 'Kandidatenfoto.png', 'type' => 'image/png', 'data' => 'data:image/png;base64,' . $png];
+    try {
+        $call('writePhoto', $db, $photoInput, $pngFile);
+        throw new RuntimeException('Photo was replaced without confirmation');
+    } catch (InvalidArgumentException $expected) {
+        expect(str_contains($expected->getMessage(), 'bestätigt'), 'Replacement requires confirmation');
+    }
+    expect($call('writePhoto', $db, $photoInput + ['replace' => '1'], $pngFile) === []
+        && !isset($get($email)['photoCrop']) && $photo(['email' => $email]) === 200
+        && App::$body === base64_decode($png), 'Replacing a photo resets its crop and serves the new image');
+    $cropInput = ['foto_x' => '.1', 'foto_y' => '0', 'foto_w' => '.6', 'foto_h' => '.8', 'foto_ratio' => '1'];
+    expect($call('writePhoto', $db, $photoInput + $cropInput, null)['success'] === false
+        && http_response_code() === 409, 'The crop of a replaced image cannot be applied to the new photo');
+    $_POST = array_replace($photoInput, ['action' => 'crop', 'version' => $get($email)['photoVersion']]) + $cropInput;
+    $writePhotoRoute[0]();
+    expect($get($email)['photoCrop'] === ['x' => .1, 'y' => 0.0, 'w' => .6, 'h' => .8],
+        'Photo scope and read access are sufficient to save a crop centrally');
+    Route::$scopes = ['votemanager-candidates.read', 'votemanager-candidates.write'];
     $input = (object) ['email' => $email, 'version' => $data['version'], 'changes' => (object) ['statement' => 'Backoffice']];
     expect($call('saveRecord', $db, $input) === [], 'Candidate editor saves to central JSON');
     $migrate();
@@ -204,6 +234,10 @@ namespace {
             ['lines' => ['Ihre Nachricht', 'Zweite Zeile']]]], 'Free text is sent only to the record address');
     expect($call('finalize', $db, $input) === [] && count($sent) === 1, 'Finalizing sets the status without another mail');
     $finalized = $get($email);
+    Route::$scopes[] = 'votemanager-candidates.photo.write';
+    expect(!isset($get($email)['photoVersion'])
+        && $call('writePhoto', $db, $photoInput + $cropInput, null)['success'] === false
+        && http_response_code() === 409, 'A finalized candidate photo is read-only');
     expect(!$finalized['canWrite'] && !isset($finalized['finalizeDialog']) && isset($finalized['messageDialog']),
         'Finalized candidate is read-only but can still be contacted');
     expect(Profile::update($email, 'profile', ['statement' => 'Nicht ändern']) !== null

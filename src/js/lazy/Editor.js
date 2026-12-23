@@ -146,6 +146,18 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
     actionButtons: function (data, email, submit) {
         const encode = Ext.String.htmlEncode;
         const buttons = [];
+        if (data.photoVersion) {
+            buttons.push({
+                text: data.hasPhoto ? 'Foto ersetzen' : 'Foto hochladen',
+                handler: () => this.openPhotoUpload(email, data)
+            });
+            if (data.hasPhoto) {
+                buttons.push({
+                    text: 'Bildausschnitt bearbeiten',
+                    handler: () => this.openPhotoCrop(email, data)
+                });
+            }
+        }
         const finalize = data.finalizeDialog;
         const message = data.messageDialog;
         if (finalize) {
@@ -161,6 +173,194 @@ Ext.define('Tualo.VoteManagerCandidates.lazy.Editor', {
             });
         }
         return buttons;
+    },
+
+    canOpenPhotoDialog: function () {
+        if (this.editorWindow.down('form').getForm().isDirty()) {
+            this.showError(new Error('Bitte speichern Sie zuerst Ihre Änderungen am Kandidatenprofil.'));
+            return false;
+        }
+        return true;
+    },
+
+    savePhoto: async function (dialog, email, data, values) {
+        const editor = this.editorWindow;
+        const payload = new FormData();
+        Object.entries({ email, version: data.photoVersion, ...values }).forEach(([key, value]) => payload.append(key, value));
+        dialog.setLoading('Fotoänderung wird gespeichert …');
+        try {
+            await this.request('photo', { method: 'POST', body: payload });
+            if (!editor.destroyed) {
+                editor.close();
+                await this.openEditor(email);
+            }
+        } catch (error) {
+            if (!dialog.destroyed) {
+                this.showError(error);
+            }
+        } finally {
+            if (!dialog.destroyed) {
+                dialog.setLoading(false);
+            }
+        }
+    },
+
+    openPhotoUpload: function (email, data) {
+        if (!this.canOpenPhotoDialog()) {
+            return;
+        }
+        const fileInput = Ext.create('Ext.form.field.File', {
+            fieldLabel: 'Bilddatei',
+            labelAlign: 'top',
+            buttonText: 'Datei auswählen',
+            listeners: {
+                afterrender: field => field.fileInputEl.dom.accept = 'image/jpeg,image/png,image/webp'
+            }
+        });
+        const dialog = Ext.create('Ext.window.Window', {
+            title: data.hasPhoto ? 'Kandidatenfoto ersetzen' : 'Kandidatenfoto hochladen',
+            modal: true,
+            width: 460,
+            bodyPadding: 12,
+            layout: 'anchor',
+            defaults: { anchor: '100%' },
+            items: [fileInput, {
+                xtype: 'component',
+                html: 'JPEG, PNG oder WebP, max. 5 MiB. Nach dem Upload kann der Ausschnitt gewählt werden.'
+            }],
+            buttons: [{
+                text: 'Abbrechen',
+                handler: () => dialog.close()
+            }, {
+                text: 'Hochladen',
+                handler: () => {
+                    const file = fileInput.fileInputEl.dom.files[0];
+                    if (!file || file.size > data.photoUploadLimit) {
+                        this.showError(new Error('Wählen Sie eine Bilddatei mit höchstens 5 MiB.'));
+                        return;
+                    }
+                    const save = () => this.savePhoto(dialog, email, data, {
+                        action: 'upload', photo: file, replace: data.hasPhoto ? '1' : '0'
+                    });
+                    if (data.hasPhoto) {
+                        this.confirmAction({
+                            title: 'Kandidatenfoto ersetzen',
+                            message: 'Das bisherige Foto und sein Ausschnitt werden ersetzt. Möchten Sie fortfahren?',
+                            confirm: 'Ersetzen',
+                            cancel: 'Abbrechen'
+                        }, save);
+                    } else {
+                        save();
+                    }
+                }
+            }]
+        });
+        dialog.mon(this.editorWindow, 'destroy', () => dialog.destroy());
+        dialog.show();
+    },
+
+    openPhotoCrop: async function (email, data) {
+        if (!this.canOpenPhotoDialog()) {
+            return;
+        }
+        const editor = this.editorWindow;
+        const url = this.routePath + 'photo?' + new URLSearchParams({ email });
+        const image = new Image();
+        image.src = url;
+        editor.setLoading('Kandidatenfoto wird geladen …');
+        try {
+            await image.decode();
+        } catch (error) {
+            if (!editor.destroyed) {
+                this.showError(error);
+            }
+            return;
+        } finally {
+            if (!editor.destroyed) {
+                editor.setLoading(false);
+            }
+        }
+        if (editor.destroyed) {
+            return;
+        }
+
+        const ratio = image.naturalWidth / image.naturalHeight;
+        const widthFactor = (3 / 4) / ratio;
+        const maxHeight = Math.min(1, 1 / widthFactor);
+        const initial = data.photoCrop ?? { x: (1 - maxHeight * widthFactor) / 2, y: (1 - maxHeight) / 2, h: maxHeight };
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 240;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'Vorschau des gewählten Bildausschnitts');
+        const paint = canvas.getContext('2d');
+        if (!paint) {
+            this.showError(new Error('Die Bildvorschau ist in diesem Browser nicht verfügbar.'));
+            return;
+        }
+        const readCrop = () => {
+            const values = fields.map(field => field.isValid() ? field.getValue() : null);
+            if (values.some(value => value === null)) {
+                return null;
+            }
+            const h = Math.min(values[2] / 100, maxHeight);
+            const w = Math.min(1, h * widthFactor);
+            return { x: values[0] / 100 * (1 - w), y: values[1] / 100 * (1 - h), w, h };
+        };
+        const draw = () => {
+            const crop = readCrop();
+            if (crop) {
+                paint.clearRect(0, 0, canvas.width, canvas.height);
+                paint.drawImage(image, crop.x * image.naturalWidth, crop.y * image.naturalHeight,
+                    crop.w * image.naturalWidth, crop.h * image.naturalHeight, 0, 0, canvas.width, canvas.height);
+            }
+        };
+        const initialHeight = Math.min(initial.h, maxHeight);
+        const toPercent = (position, remaining) => remaining > 0 ? Math.min(100, Math.max(0, position / remaining * 100)) : 0;
+        const fields = [
+            ['Horizontal (%)', toPercent(initial.x, 1 - initialHeight * widthFactor), 0],
+            ['Vertikal (%)', toPercent(initial.y, 1 - initialHeight), 0],
+            ['Ausschnitthöhe (%)', initialHeight * 100, Math.min(1, maxHeight * 100)]
+        ].map(([label, value, min]) => Ext.create('Ext.form.field.Number', {
+            fieldLabel: label,
+            labelAlign: 'top',
+            minValue: min,
+            maxValue: 100,
+            decimalPrecision: 5,
+            allowBlank: false,
+            value: Number(value.toFixed(5))
+        }));
+        fields.forEach(field => field.on('change', draw));
+        const dialog = Ext.create('Ext.window.Window', {
+            title: 'Bildausschnitt bearbeiten',
+            modal: true,
+            width: 440,
+            scrollable: true,
+            bodyPadding: 12,
+            layout: 'anchor',
+            defaults: { anchor: '100%' },
+            items: [{
+                xtype: 'component',
+                listeners: { afterrender: component => { component.getEl().dom.appendChild(canvas); draw(); } }
+            }, ...fields],
+            buttons: [{
+                text: 'Abbrechen',
+                handler: () => dialog.close()
+            }, {
+                text: 'Bildausschnitt speichern',
+                handler: () => {
+                    const crop = readCrop();
+                    if (crop) {
+                        this.savePhoto(dialog, email, data, {
+                            action: 'crop', foto_x: crop.x, foto_y: crop.y,
+                            foto_w: crop.w, foto_h: crop.h, foto_ratio: ratio
+                        });
+                    }
+                }
+            }]
+        });
+        dialog.mon(editor, 'destroy', () => dialog.destroy());
+        dialog.show();
     },
 
     composeMessage: function (email, texts, submit) {

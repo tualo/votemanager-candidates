@@ -16,7 +16,7 @@ class Profile
         'bezirk' => 50, 'website' => 255, 'linkedin' => 255, 'instagram' => 255,
         'tiktok' => 255, 'facebook' => 255, 'wahlslogan' => 50, 'statement' => 500,
     ];
-    private const CROP_FIELDS = ['foto_x', 'foto_y', 'foto_w', 'foto_h', 'foto_ratio'];
+    public const CROP_FIELDS = ['foto_x', 'foto_y', 'foto_w', 'foto_h', 'foto_ratio'];
 
     public static function update(string $email, string $action, array $input = []): ?string
     {
@@ -58,7 +58,7 @@ class Profile
         return $patch;
     }
 
-    private static function cropPatch(array $input): array
+    public static function cropPatch(array $input): array
     {
         $patch = [];
         foreach (self::CROP_FIELDS as $field) {

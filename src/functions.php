@@ -8,6 +8,7 @@ require_once "Commands/Setup.php";
 require_once "Compiler.php";
 require_once "Scopes/CandidateReadScope.php";
 require_once "Scopes/CandidateWriteScope.php";
+require_once "Scopes/CandidatePhotoWriteScope.php";
 require_once "Pug/Profile.php";
 require_once "Routes/Candidates.php";
 require_once "Routes/Js.php";

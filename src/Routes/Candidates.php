@@ -12,6 +12,7 @@ use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\PugTexts\Pug\Text;
 use Tualo\Office\VoteManagerApplication\Routes\Applications;
 use Tualo\Office\VoteManagerCandidates\Profile;
+use Tualo\Office\VoteManagerCandidates\Scopes\CandidatePhotoWriteScope;
 use Tualo\Office\VoteManagerCandidates\Scopes\CandidateReadScope;
 use Tualo\Office\VoteManagerCandidates\Scopes\CandidateWriteScope;
 
@@ -22,6 +23,8 @@ class Candidates extends Applications
     protected const FIELD_TABLE = 'vm_candidates_fields';
     private const FINALIZED = 100;
     private const MESSAGE_LIMIT = 10000;
+    private const PHOTO_LIMIT = 5 * 1024 * 1024;
+    private const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     private const TEXT_PATH = 'vm/candidates/backoffice/';
 
     public static function scope(): string
@@ -38,6 +41,7 @@ class Candidates extends Applications
     {
         self::registerEditorRoutes(dirname(__DIR__) . '/js/lazy/Editor.js');
         Route::add(self::PATH . '/photo', self::servePhoto(...), ['get'], true, [], self::scope());
+        Route::add(self::PATH . '/photo', self::handlePhotoWrite(...), ['post'], true, [], CandidatePhotoWriteScope::identifier());
         self::registerWriteRoute('/finalize', self::finalize(...));
         self::registerWriteRoute('/message', static fn(mysqli $db, stdClass $input) =>
             self::message($db, $input, self::sendTemplateMail(...)));
@@ -50,14 +54,12 @@ class Candidates extends Applications
 
     protected static function editorActions(array $record): array
     {
-        $db = App::get('session')->getDB()->mysqli;
-        $photo = $db->execute_query('select 1 from vm_candidate_photos p
-            join ds_files f on f.file_id = p.file_id and f.table_name = ?
-            where p.email = ?', ['vm_candidate_photos', $record['email']]);
-        if (!$photo instanceof \mysqli_result) {
-            throw new RuntimeException('Kandidatenfoto konnte nicht abgefragt werden.');
+        $fileId = self::photoId(self::db(), $record['email']);
+        $actions = ['hasPhoto' => $fileId !== null];
+        if (self::canEdit($record) && Route::canAccessByScope(CandidatePhotoWriteScope::identifier())) {
+            $actions['photoVersion'] = self::photoVersion($record, $fileId);
+            $actions['photoUploadLimit'] = self::PHOTO_LIMIT;
         }
-        $actions = ['hasPhoto' => $photo->fetch_row() !== null];
         if ($actions['hasPhoto']) {
             $form = json_decode($record['form'], true, flags: JSON_THROW_ON_ERROR);
             if (!empty($form['foto_w']) && !empty($form['foto_h'])) {
@@ -84,6 +86,127 @@ class Candidates extends Applications
             ]) + ['maxLength' => self::MESSAGE_LIMIT];
         }
         return $actions;
+    }
+
+    private static function photoId(mysqli $db, string $email, bool $lock = false): ?string
+    {
+        return self::select($db, "select p.file_id from vm_candidate_photos p
+            join ds_files f on f.file_id = p.file_id and f.table_name = 'vm_candidate_photos'
+            where p.email = ?" . ($lock ? ' for update' : ''), [$email])->fetch_row()[0] ?? null;
+    }
+
+    private static function photoVersion(array $record, ?string $fileId): string
+    {
+        return hash('sha256', json_encode([$record['email'], $record['form'], $fileId], JSON_THROW_ON_ERROR));
+    }
+
+    private static function handlePhotoWrite(): void
+    {
+        self::respond(static function () {
+            if (!Route::canAccessByScope(self::scope()) || !Route::canAccessByScope(CandidatePhotoWriteScope::identifier())) {
+                return self::failure(403, 'Keine Berechtigung zum Bearbeiten von Kandidatenfotos.');
+            }
+            if (($_POST['action'] ?? null) === 'upload') {
+                return self::writePhoto(self::db(), $_POST, self::uploadedPhoto($_FILES['photo'] ?? []));
+            }
+            if (($_POST['action'] ?? null) === 'crop') {
+                return self::writePhoto(self::db(), $_POST, null);
+            }
+            throw new InvalidArgumentException('Ungültige Fotoaktion.');
+        });
+    }
+
+    private static function uploadedPhoto(array $upload): array
+    {
+        if (($upload['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($upload['tmp_name'])) {
+            throw new InvalidArgumentException('Das Foto konnte nicht hochgeladen werden.');
+        }
+        $bytes = file_get_contents($upload['tmp_name'], false, null, 0, self::PHOTO_LIMIT + 1);
+        if ($bytes === false || $bytes === '' || strlen($bytes) > self::PHOTO_LIMIT) {
+            throw new InvalidArgumentException('Das Foto darf höchstens 5 MiB groß sein.');
+        }
+        $info = @getimagesizefromstring($bytes);
+        if ($info === false || !in_array($info['mime'], self::PHOTO_TYPES, true) || $info[0] * $info[1] > 40000000) {
+            throw new InvalidArgumentException('Erlaubt sind JPEG, PNG und WebP mit höchstens 40 Megapixeln.');
+        }
+        return [
+            'name' => 'Kandidatenfoto.' . match ($info['mime']) {
+                'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+            },
+            'type' => $info['mime'],
+            'data' => 'data:' . $info['mime'] . ';base64,' . base64_encode($bytes),
+        ];
+    }
+
+    private static function writePhoto(mysqli $db, array $input, ?array $upload): array
+    {
+        $email = self::email($input['email'] ?? null);
+        if (!is_string($input['version'] ?? null)) {
+            throw new InvalidArgumentException('Der Datenstand muss angegeben werden.');
+        }
+        if (!$db->begin_transaction()) {
+            throw new RuntimeException('Fotoänderung konnte nicht gestartet werden.');
+        }
+        $committed = false;
+        try {
+            $record = self::loadRecord($db, $email, true);
+            if ($record === null) {
+                return self::failure(404, 'Diese Kandidatur ist nicht verfügbar.');
+            }
+            $fileId = self::photoId($db, $email, true);
+            if (!self::canEdit($record) || !hash_equals(self::photoVersion($record, $fileId), $input['version'])) {
+                return self::conflict();
+            }
+            if ($upload !== null) {
+                if ($fileId !== null && ($input['replace'] ?? null) !== '1') {
+                    throw new InvalidArgumentException('Das Ersetzen des vorhandenen Fotos muss bestätigt werden.');
+                }
+                self::storePhoto($db, $email, $fileId, $upload);
+                $patch = array_fill_keys(Profile::CROP_FIELDS, null);
+            } else {
+                if ($fileId === null) {
+                    return self::failure(404, 'Kein Kandidatenfoto vorhanden.');
+                }
+                $patch = Profile::cropPatch($input);
+                if ($patch['foto_x'] + $patch['foto_w'] > 1.00001 || $patch['foto_y'] + $patch['foto_h'] > 1.00001) {
+                    throw new InvalidArgumentException('Der Bildausschnitt liegt außerhalb des Fotos.');
+                }
+            }
+            self::photoStatement($db, 'update vm_application
+                set form = json_merge_patch(form, convert(cast(? as binary) using utf8mb4)), last_updated_by = getSessionUser()
+                where email = ?', [json_encode($patch, JSON_THROW_ON_ERROR), $email]);
+            if (!$db->commit()) {
+                throw new RuntimeException('Fotoänderung konnte nicht gespeichert werden.');
+            }
+            $committed = true;
+            return [];
+        } finally {
+            if (!$committed && !$db->rollback()) {
+                throw new RuntimeException('Fotoänderung konnte nicht zurückgerollt werden.');
+            }
+        }
+    }
+
+    private static function storePhoto(mysqli $db, string $email, ?string $oldId, array $file): void
+    {
+        $id = self::select($db, 'select uuid()')->fetch_row()[0];
+        self::photoStatement($db, "insert into ds_files (file_id, table_name, name, path, size, mtime, ctime, type, hash, login)
+            values (?, 'vm_candidate_photos', ?, concat('files/', ?), ?, now(), now(), ?, md5(?), getSessionUser())",
+            [$id, $file['name'], $id, strlen($file['data']), $file['type'], $file['data']]);
+        self::photoStatement($db, 'insert into ds_files_data (file_id, data) values (?, ?)', [$id, $file['data']]);
+        self::photoStatement($db, 'insert into vm_candidate_photos (email, file_id) values (?, ?)
+            on duplicate key update file_id = values(file_id), created_at = current_timestamp()', [$email, $id]);
+        if ($oldId !== null) {
+            self::photoStatement($db, "delete from ds_files where file_id = ? and table_name = 'vm_candidate_photos'
+                and not exists (select 1 from vm_candidate_photos where file_id = ?)", [$oldId, $oldId]);
+        }
+    }
+
+    private static function photoStatement(mysqli $db, string $sql, array $params): void
+    {
+        if ($db->execute_query($sql, $params) !== true) {
+            throw new RuntimeException('Kandidatenfoto konnte nicht gespeichert werden.');
+        }
     }
 
     private static function servePhoto(): void

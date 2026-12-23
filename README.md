@@ -104,10 +104,18 @@ Pflichtfeld sowie Sicht- und Bearbeitbarkeit. Die Standardinstallation legt kein
 Felddefinitionen an. Optional ergänzt [dieses SQL-Skript](src/sql/seed_vm_candidates_fields.sql)
 nach der Installation alle elf Eingabefelder des Profilformulars. Bestehende
 Felddefinitionen bleiben unverändert. Das Kandidatenfoto wird unabhängig von der
-Feldkonfiguration angezeigt und kann mit Leserecht heruntergeladen, aber nicht
-im Backoffice verändert werden. Ist ein Bildausschnitt gespeichert, zeigt das
+Feldkonfiguration angezeigt und kann mit Leserecht heruntergeladen werden.
+Ist ein Bildausschnitt gespeichert, zeigt das
 Backoffice diesen Ausschnitt und lädt ihn als PNG herunter. Ohne gespeicherten
 Ausschnitt steht weiterhin das Original zur Verfügung.
+Mit `votemanager-candidates.read` und dem separaten Recht
+`votemanager-candidates.photo.write` können Mitarbeitende bei angenommenen
+Kandidaturen (`2`) Fotos hochladen, nach Bestätigung ersetzen und den
+3:4-Bildausschnitt mit Vorschau einstellen. Ersetzen setzt den bisherigen
+Ausschnitt zurück. Erlaubt sind JPEG, PNG und WebP bis 5 MiB und 40 Megapixel;
+PHP-Uploadgrenzen können den Upload zusätzlich beschränken.
+Nach dem Update beider Pakete den Scope mit `./tm scopes --client=<MANDANT>`
+registrieren und nur den vorgesehenen Rollen zuweisen.
 Beim SQL-Upgrade werden nachträglich im Altbestand gespeicherte Ausschnitte
 einmalig in `vm_application.form` übernommen, sofern sie zum aktuellen Foto
 gehören und im Bewerbungs-JSON noch keine Ausschnittgröße hinterlegt ist.
