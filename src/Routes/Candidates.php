@@ -10,6 +10,7 @@ use stdClass;
 use Tualo\Office\Basic\Route;
 use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\PugTexts\Pug\Text;
+use Tualo\Office\VoteManagerApplication\ApplicationEditor;
 use Tualo\Office\VoteManagerApplication\Routes\Applications;
 use Tualo\Office\VoteManagerCandidates\Profile;
 use Tualo\Office\VoteManagerCandidates\Scopes\CandidatePhotoWriteScope;
@@ -44,7 +45,7 @@ class Candidates extends Applications
         Route::add(self::PATH . '/photo', self::handlePhotoWrite(...), ['post'], true, [], CandidatePhotoWriteScope::identifier());
         self::registerWriteRoute('/finalize', self::finalize(...));
         self::registerWriteRoute('/message', static fn(mysqli $db, stdClass $input) =>
-            self::message($db, $input, self::sendTemplateMail(...)));
+            self::message($db, $input, ApplicationEditor::sendTemplateMail(...)));
     }
 
     protected static function canEdit(array $record): bool
@@ -54,7 +55,7 @@ class Candidates extends Applications
 
     protected static function editorActions(array $record): array
     {
-        $fileId = self::photoId(self::db(), $record['email']);
+        $fileId = self::photoId(ApplicationEditor::db(), $record['email']);
         $actions = ['hasPhoto' => $fileId !== null];
         if (self::canEdit($record) && Route::canAccessByScope(CandidatePhotoWriteScope::identifier())) {
             $actions['photoVersion'] = self::photoVersion($record, $fileId);
@@ -90,7 +91,7 @@ class Candidates extends Applications
 
     private static function photoId(mysqli $db, string $email, bool $lock = false): ?string
     {
-        return self::select($db, "select p.file_id from vm_candidate_photos p
+        return ApplicationEditor::select($db, "select p.file_id from vm_candidate_photos p
             join ds_files f on f.file_id = p.file_id and f.table_name = 'vm_candidate_photos'
             where p.email = ?" . ($lock ? ' for update' : ''), [$email])->fetch_row()[0] ?? null;
     }
@@ -107,10 +108,10 @@ class Candidates extends Applications
                 return self::failure(403, 'Keine Berechtigung zum Bearbeiten von Kandidatenfotos.');
             }
             if (($_POST['action'] ?? null) === 'upload') {
-                return self::writePhoto(self::db(), $_POST, self::uploadedPhoto($_FILES['photo'] ?? []));
+                return self::writePhoto(ApplicationEditor::db(), $_POST, self::uploadedPhoto($_FILES['photo'] ?? []));
             }
             if (($_POST['action'] ?? null) === 'crop') {
-                return self::writePhoto(self::db(), $_POST, null);
+                return self::writePhoto(ApplicationEditor::db(), $_POST, null);
             }
             throw new InvalidArgumentException('Ungültige Fotoaktion.');
         });
@@ -140,7 +141,7 @@ class Candidates extends Applications
 
     private static function writePhoto(mysqli $db, array $input, ?array $upload): array
     {
-        $email = self::email($input['email'] ?? null);
+        $email = ApplicationEditor::email($input['email'] ?? null);
         if (!is_string($input['version'] ?? null)) {
             throw new InvalidArgumentException('Der Datenstand muss angegeben werden.');
         }
@@ -149,7 +150,7 @@ class Candidates extends Applications
         }
         $committed = false;
         try {
-            $record = self::loadRecord($db, $email, true);
+            $record = self::editor()->loadRecord($db, $email, true);
             if ($record === null) {
                 return self::failure(404, 'Diese Kandidatur ist nicht verfügbar.');
             }
@@ -189,7 +190,7 @@ class Candidates extends Applications
 
     private static function storePhoto(mysqli $db, string $email, ?string $oldId, array $file): void
     {
-        $id = self::select($db, 'select uuid()')->fetch_row()[0];
+        $id = ApplicationEditor::select($db, 'select uuid()')->fetch_row()[0];
         self::photoStatement($db, "insert into ds_files (file_id, table_name, name, path, size, mtime, ctime, type, hash, login)
             values (?, 'vm_candidate_photos', ?, concat('files/', ?), ?, now(), now(), ?, md5(?), getSessionUser())",
             [$id, $file['name'], $id, strlen($file['data']), $file['type'], $file['data']]);
@@ -220,7 +221,7 @@ class Candidates extends Applications
         }
 
         try {
-            $email = self::email($_GET['email'] ?? null);
+            $email = ApplicationEditor::email($_GET['email'] ?? null);
             $file = self::photoFile(App::get('session')->getDB()->mysqli, $email);
         } catch (InvalidArgumentException) {
             http_response_code(400);
@@ -257,7 +258,7 @@ class Candidates extends Applications
     private static function photoFile(mysqli $db, string $email): ?array
     {
         $result = $db->execute_query('select f.file_id, f.name, d.data
-            from vm_application a ' . self::releasedJoin() . '
+            from vm_application a ' . self::editor()->releasedJoin() . '
             join vm_candidate_photos p on p.email = a.email
             join ds_files f on f.file_id = p.file_id and f.table_name = ?
             join ds_files_data d on d.file_id = f.file_id
@@ -303,16 +304,17 @@ class Candidates extends Applications
 
     private static function finalize(mysqli $db, stdClass $input): array
     {
-        $record = self::loadRecord($db, self::email($input->email ?? null));
+        $editor = self::editor();
+        $record = $editor->loadRecord($db, ApplicationEditor::email($input->email ?? null));
         if ($record === null) {
             return self::failure(404, 'Diese Kandidatur ist nicht verfügbar.');
         }
-        if (!self::canEdit($record) || !hash_equals(self::editorData($db, $record)['version'], $input->version)) {
+        if (!self::canEdit($record) || !hash_equals($editor->editorData($db, $record)['version'], $input->version)) {
             return self::conflict();
         }
 
         if ($db->execute_query(
-            'update vm_application a ' . self::releasedJoin() . '
+            'update vm_application a ' . $editor->releasedJoin() . '
             set a.state = ?, a.last_updated_by = getSessionUser()
             where a.email = ? and a.state = ? and cast(a.form as binary) = cast(? as binary)',
             [self::FINALIZED, $record['email'], Profile::ACCEPTED, $record['form']]
@@ -328,11 +330,12 @@ class Candidates extends Applications
         if (!is_string($body) || trim($body) === '' || mb_strlen($body) > self::MESSAGE_LIMIT) {
             throw new InvalidArgumentException('Bitte geben Sie eine Nachricht mit maximal ' . self::MESSAGE_LIMIT . ' Zeichen ein.');
         }
-        $record = self::loadRecord($db, self::email($input->email ?? null));
+        $editor = self::editor();
+        $record = $editor->loadRecord($db, ApplicationEditor::email($input->email ?? null));
         if ($record === null) {
             return self::failure(404, 'Diese Kandidatur ist nicht verfügbar.');
         }
-        if (!hash_equals(self::editorData($db, $record)['version'], $input->version)) {
+        if (!hash_equals($editor->editorData($db, $record)['version'], $input->version)) {
             return self::conflict();
         }
         if (!filter_var($record['email'], FILTER_VALIDATE_EMAIL)) {

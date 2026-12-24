@@ -66,6 +66,8 @@ namespace {
     use Tualo\Office\VoteManagerCandidates\Profile;
     use Tualo\Office\VoteManagerCandidates\Routes\Candidates;
 
+    require __DIR__ . '/../../votemanager-application/src/ApplicationEditorException.php';
+    require __DIR__ . '/../../votemanager-application/src/ApplicationEditor.php';
     require __DIR__ . '/../../votemanager-application/src/Routes/Applications.php';
     require __DIR__ . '/../src/Scopes/CandidateReadScope.php';
     require __DIR__ . '/../src/Scopes/CandidateWriteScope.php';
@@ -232,7 +234,8 @@ namespace {
         'Photo scope and read access are sufficient to save a crop centrally');
     Route::$scopes = ['votemanager-candidates.read', 'votemanager-candidates.write'];
     $input = (object) ['email' => $email, 'version' => $data['version'], 'changes' => (object) ['statement' => 'Backoffice']];
-    expect($call('saveRecord', $db, $input) === [], 'Candidate editor saves to central JSON');
+    $editor = $call('editor');
+    expect($editor->saveRecord($db, $input) === [], 'Candidate editor saves to central JSON');
     $migrate();
     expect($form()['statement'] === 'Backoffice', 'Reinstall does not restore stale legacy content');
     expect(Profile::update($email, 'clearCrop') === null && !isset($form()['foto_x'])
